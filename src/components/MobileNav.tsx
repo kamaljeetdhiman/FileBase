@@ -28,6 +28,7 @@ interface MobileNavProps {
   drawerOpen: boolean;
   onDrawerOpenChange: (open: boolean) => void;
   hasSheet: boolean;
+  sheetUrl?: string | null;
   hasRecords: boolean;
   syncStatus: SyncStatus;
   theme: ThemeMode;
@@ -189,6 +190,7 @@ export function MobileDrawer({
   drawerOpen,
   onDrawerOpenChange,
   hasSheet,
+  sheetUrl,
   hasRecords,
   syncStatus,
   theme,
@@ -286,15 +288,28 @@ export function MobileDrawer({
                     />
                   </div>
                   <div className={insetGroup}>
-                    <button
-                      type="button"
-                      disabled={!hasSheet}
-                      onClick={() => closeAnd(onOpenSheet)}
-                      className="flex min-h-[46px] w-full items-center gap-3 px-3.5 text-[14px] font-medium text-[var(--fb-text)] disabled:opacity-40"
-                    >
-                      <ExternalLink className="h-4.5 w-4.5 text-[var(--fb-accent)]" />
-                      Open in Sheets
-                    </button>
+                    {hasSheet && sheetUrl && !window.location.protocol.startsWith('file') ? (
+                      <a
+                        href={sheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => onDrawerOpenChange(false)}
+                        className="flex min-h-[46px] w-full items-center gap-3 px-3.5 text-[14px] font-medium text-[var(--fb-text)]"
+                      >
+                        <ExternalLink className="h-4.5 w-4.5 text-[var(--fb-accent)]" />
+                        Open in Sheets
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!hasSheet}
+                        onClick={() => closeAnd(onOpenSheet)}
+                        className="flex min-h-[46px] w-full items-center gap-3 px-3.5 text-[14px] font-medium text-[var(--fb-text)] disabled:opacity-40"
+                      >
+                        <ExternalLink className="h-4.5 w-4.5 text-[var(--fb-accent)]" />
+                        Open in Sheets
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={(e) => onToggleTheme(e)}

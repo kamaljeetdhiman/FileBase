@@ -25,6 +25,7 @@ interface SidebarProps {
   monthCount: number;
   customerCount: number;
   hasSheet: boolean;
+  sheetUrl?: string | null;
   hasRecords: boolean;
   syncStatus: SyncStatus;
   theme: ThemeMode;
@@ -46,6 +47,7 @@ export function Sidebar({
   monthCount,
   customerCount,
   hasSheet,
+  sheetUrl,
   hasRecords,
   syncStatus,
   theme,
@@ -219,16 +221,29 @@ export function Sidebar({
 
           {/* Inset Open in Sheets row */}
           <div className={insetGroupClass}>
-            <button
-              type="button"
-              onClick={onOpenSheet}
-              disabled={!hasSheet}
-              title="Open connected Google Sheet in browser"
-              className="fb-focus flex h-9.5 w-full items-center gap-2.5 px-3 text-[12.5px] font-medium text-[var(--fb-text)] transition-colors hover:bg-black/[0.04] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/[0.06]"
-            >
-              <ExternalLink className="h-4 w-4 shrink-0 stroke-[1.75] text-[var(--fb-accent)]" />
-              <span className="truncate">Open in Sheets</span>
-            </button>
+            {hasSheet && sheetUrl && !window.location.protocol.startsWith('file') ? (
+              <a
+                href={sheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open connected Google Sheet in browser"
+                className="fb-focus flex h-9.5 w-full items-center gap-2.5 px-3 text-[12.5px] font-medium text-[var(--fb-text)] transition-colors hover:bg-black/[0.04] active:scale-[0.99] dark:hover:bg-white/[0.06]"
+              >
+                <ExternalLink className="h-4 w-4 shrink-0 stroke-[1.75] text-[var(--fb-accent)]" />
+                <span className="truncate">Open in Sheets</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenSheet}
+                disabled={!hasSheet}
+                title="Open connected Google Sheet in browser"
+                className="fb-focus flex h-9.5 w-full items-center gap-2.5 px-3 text-[12.5px] font-medium text-[var(--fb-text)] transition-colors hover:bg-black/[0.04] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/[0.06]"
+              >
+                <ExternalLink className="h-4 w-4 shrink-0 stroke-[1.75] text-[var(--fb-accent)]" />
+                <span className="truncate">Open in Sheets</span>
+              </button>
+            )}
           </div>
 
           {/* Balanced 2-column segmented utility row */}

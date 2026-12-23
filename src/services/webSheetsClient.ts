@@ -78,7 +78,7 @@ function buildClinicMonthRows(
   monthRecords: LedgerRecord[],
   writeFormula: boolean,
   customerProfiles: Record<string, CustomerProfile>,
-): { values: unknown[][] } {
+): { values: unknown[][]; headerRowIndices: number[]; totalRowIndex: number | null } {
   const sorted = monthRecords
     .slice()
     .sort(
@@ -104,6 +104,8 @@ function buildClinicMonthRows(
   }
 
   const values: unknown[][] = [];
+  const headerRowIndices: number[] = [];
+  let totalRowIndex: number | null = null;
   let monthQty = 0;
   let monthAmount = 0;
 
@@ -122,6 +124,7 @@ function buildClinicMonthRows(
         ? `Extra: ${roundMoney(profile.extraAmount)}`
         : '';
 
+    headerRowIndices.push(values.length);
     values.push([
       formatShortClinicDate(visit.date),
       sanitizeSheetText(visit.customer_name),
@@ -172,6 +175,7 @@ function buildClinicMonthRows(
 
   if (visits.length > 0) {
     values.push(['', '', '', '', '', '', '', '', '']);
+    totalRowIndex = values.length;
     const lastDataRow = values.length - 1;
     values.push([
       '',
@@ -186,7 +190,7 @@ function buildClinicMonthRows(
     ]);
   }
 
-  return { values };
+  return { values, headerRowIndices, totalRowIndex };
 }
 
 function buildStandardMonthRows(
@@ -552,6 +556,18 @@ export async function pushAllToSheetWeb(
     });
   }
 
+  // Re-fetch sheet IDs so we can apply exact emerald green visit-header formatting & hide H:I
+  const updatedMeta = await apiFetch<SpreadsheetMetadata>(
+    `${SHEETS_API}/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties(sheetId,title)`,
+    accessToken,
+  );
+  const sheetIdByTitle = new Map<string, number>();
+  for (const s of updatedMeta.sheets || []) {
+    if (s.properties?.title && typeof s.properties.sheetId === 'number') {
+      sheetIdByTitle.set(s.properties.title, s.properties.sheetId);
+    }
+  }
+
   // Clear existing data in target tabs & rewrite cleanly
   const clearRanges = tabsNeeded.map((t) => `${quoteTab(t)}!A1:I`);
   await apiFetch(`${SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values:batchClear`, accessToken, {
@@ -560,16 +576,81 @@ export async function pushAllToSheetWeb(
   });
 
   const valueData: Array<{ range: string; values: unknown[][] }> = [];
+  const formatRequests: unknown[] = [];
+
   for (const [tabName, tabRecords] of grouped.entries()) {
-    const values =
-      options.sheetLayout === 'clinic'
-        ? buildClinicMonthRows(tabRecords, options.writeFormula, customerProfiles).values
-        : buildStandardMonthRows(tabRecords, options.writeFormula);
-    if (values.length > 0) {
-      valueData.push({
-        range: `${quoteTab(tabName)}!A1`,
-        values,
-      });
+    if (options.sheetLayout === 'clinic') {
+      const built = buildClinicMonthRows(tabRecords, options.writeFormula, customerProfiles);
+      if (built.values.length > 0) {
+        valueData.push({ range: `${quoteTab(tabName)}!A1`, values: built.values });
+      }
+      const numericSheetId = sheetIdByTitle.get(tabName);
+      if (typeof numericSheetId === 'number') {
+        // Hide metadata columns H & I (Updated At, UUID)
+        formatRequests.push({
+          updateDimensionProperties: {
+            range: { sheetId: numericSheetId, dimension: 'COLUMNS', startIndex: 7, endIndex: 9 },
+            properties: { hiddenByUser: true },
+            fields: 'hiddenByUser',
+          },
+        });
+        // Soft emerald tint + bold dark green text on every visit header row (A:G)
+        for (const rIdx of built.headerRowIndices) {
+          formatRequests.push({
+            repeatCell: {
+              range: {
+                sheetId: numericSheetId,
+                startRowIndex: rIdx,
+                endRowIndex: rIdx + 1,
+                startColumnIndex: 0,
+                endColumnIndex: 7,
+              },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: { red: 0.90, green: 0.95, blue: 0.93 },
+                  textFormat: {
+                    bold: true,
+                    fontSize: 10,
+                    foregroundColor: { red: 0.06, green: 0.25, blue: 0.18 },
+                  },
+                  horizontalAlignment: 'LEFT',
+                },
+              },
+              fields: 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment)',
+            },
+          });
+        }
+        // Solid emerald pine MONTH TOTAL row
+        if (typeof built.totalRowIndex === 'number') {
+          formatRequests.push({
+            repeatCell: {
+              range: {
+                sheetId: numericSheetId,
+                startRowIndex: built.totalRowIndex,
+                endRowIndex: built.totalRowIndex + 1,
+                startColumnIndex: 0,
+                endColumnIndex: 7,
+              },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: { red: 0.059, green: 0.42, blue: 0.306 },
+                  textFormat: {
+                    bold: true,
+                    fontSize: 10,
+                    foregroundColor: { red: 1, green: 1, blue: 1 },
+                  },
+                },
+              },
+              fields: 'userEnteredFormat(backgroundColor,textFormat)',
+            },
+          });
+        }
+      }
+    } else {
+      const values = buildStandardMonthRows(tabRecords, options.writeFormula);
+      if (values.length > 0) {
+        valueData.push({ range: `${quoteTab(tabName)}!A1`, values });
+      }
     }
   }
 
@@ -603,5 +684,12 @@ export async function pushAllToSheetWeb(
         }),
       },
     );
+  }
+
+  if (formatRequests.length > 0) {
+    await apiFetch(`${SHEETS_API}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ requests: formatRequests }),
+    }).catch(() => {});
   }
 }
