@@ -80,147 +80,12 @@ export function FilterBar({
 }: FilterBarProps) {
   return (
     <div className="fb-glass-toolbar relative z-20 flex shrink-0 flex-col border-b border-[var(--fb-border)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-2.5 sm:px-4 sm:py-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Date Range Pills */}
-        <div
-          role="group"
-          aria-label="Date range filter"
-          className="fb-glass-pill flex max-w-full items-center overflow-x-auto rounded-full border border-[var(--fb-glass-outer-border)] p-0.5"
-        >
-          {DATE_PRESETS.map((preset) => {
-            const active = datePreset === preset.id;
-            return (
-              <motion.button
-                key={preset.id}
-                type="button"
-                whileTap={IOS_TAP_SCALE}
-                onClick={() => onDatePresetChange(preset.id)}
-                className={`fb-focus relative rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors duration-150 ${
-                  active
-                    ? 'text-[var(--fb-accent)]'
-                    : 'text-[var(--fb-text-secondary)] hover:text-[var(--fb-text)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="date-preset-pill"
-                    transition={IOS_SPRING_SNAPPY}
-                    aria-hidden="true"
-                    className="fb-glass-nav-active pointer-events-none absolute inset-0 rounded-full"
-                  />
-                )}
-                <span className="relative z-10">{preset.label}</span>
-              </motion.button>
-            );
-          })}
-        </div>
-
-        {datePreset === 'custom' && (
-          <div className="flex items-center gap-1.5">
-            <input
-              type="date"
-              aria-label="Start date"
-              value={customStart}
-              onChange={(e) => onCustomStartChange(e.target.value)}
-              className="fb-input h-8 rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2 text-[12.5px] text-[var(--fb-text)] tabular-nums"
-            />
-            <span className="text-[12px] text-[var(--fb-text-muted)]">to</span>
-            <input
-              type="date"
-              aria-label="End date"
-              value={customEnd}
-              onChange={(e) => onCustomEndChange(e.target.value)}
-              className="fb-input h-8 rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2 text-[12.5px] text-[var(--fb-text)] tabular-nums"
-            />
-          </div>
-        )}
-
-        {/* iOS-style frosted Customer Filter Dropdown */}
-        <CustomerDropdown
-          customers={customers}
-          value={customerFilter}
-          onChange={onCustomerFilterChange}
-        />
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="fb-focus flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset</span>
-          </button>
-        )}
-      </div>
-
-      {/* Right: Expand → View toggle megapill → Search (far right) */}
-      <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
-        {viewMode !== 'flat' && dateGroupCount > 0 && (
-          <motion.button
-            type="button"
-            whileTap={IOS_TAP_SCALE}
-            onClick={onToggleExpandAllGroups}
-            title={allGroupsExpanded ? 'Collapse all date groups' : 'Expand all date groups'}
-            className="fb-glass-pill fb-focus flex h-8.5 items-center gap-1.5 rounded-full border border-[var(--fb-glass-outer-border)] px-3 text-[12px] font-medium text-[var(--fb-text-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--fb-border-strong)] hover:bg-[var(--fb-surface)] hover:text-[var(--fb-text)]"
-          >
-            {allGroupsExpanded ? (
-              <ChevronsDownUp className="h-3.5 w-3.5 stroke-[1.75]" />
-            ) : (
-              <ChevronsUpDown className="h-3.5 w-3.5 stroke-[1.75]" />
-            )}
-            <span className="hidden 2xl:inline">
-              {allGroupsExpanded ? 'Collapse' : 'Expand'}
-            </span>
-          </motion.button>
-        )}
-
-        <div
-          role="group"
-          aria-label="Row grouping"
-          className="fb-glass-pill flex items-center rounded-full border border-[var(--fb-glass-outer-border)] p-0.5"
-        >
-          {(
-            [
-              { id: 'grouped', label: 'Grouped', title: 'Fully grouped: Date → Customer → Items', icon: Layers },
-              { id: 'date', label: 'Date', title: 'Date-wise: Date → Items', icon: Calendar },
-              { id: 'customer', label: 'Customer', title: 'Customer-wise: Customer → Items', icon: Users },
-              { id: 'flat', label: 'Flat', title: 'Flat table rows', icon: List },
-            ] as Array<{ id: LedgerViewMode; label: string; title: string; icon: typeof Layers }>
-          ).map((opt) => {
-            const Icon = opt.icon;
-            const active = viewMode === opt.id;
-            return (
-              <motion.button
-                key={opt.id}
-                type="button"
-                whileTap={IOS_TAP_SCALE}
-                title={opt.title}
-                onClick={() => onViewModeChange(opt.id)}
-                className={`fb-focus relative flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium transition-colors duration-150 ${
-                  active
-                    ? 'text-[var(--fb-accent)]'
-                    : 'text-[var(--fb-text-secondary)] hover:text-[var(--fb-text)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="view-mode-pill"
-                    transition={IOS_SPRING_SNAPPY}
-                    aria-hidden="true"
-                    className="fb-glass-nav-active pointer-events-none absolute inset-0 rounded-full"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5" />
-                <span className="relative z-10 hidden xl:inline">{opt.label}</span>
-              </motion.button>
-            );
-          })}
-        </div>
-
-        {/* iOS-style frosted pill Search Input (far right) */}
-        <div className="relative w-full sm:w-[196px]">
+      {/* Mobile-clean & desktop-ordered toolbar:
+          Mobile:  Row 1 Search (full width) → Row 2 Date Pills → Row 3 Customer (left) + Expand/View (right)
+          Desktop: [Date Pills] [Customer] [Reset?]  ···  [Expand] [View Megapill] [Search (far right)] */}
+      <div className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-4 sm:py-2.5">
+        {/* Search: Row 1 on mobile, far right on desktop */}
+        <div className="relative order-1 w-full sm:order-3 sm:w-[196px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
           <input
             ref={searchInputRef}
@@ -245,7 +110,167 @@ export function FilterBar({
             </button>
           )}
         </div>
-      </div>
+
+        {/* Date Range Pills + Custom range */}
+        <div className="order-2 flex flex-wrap items-center gap-2 sm:order-1">
+          <div
+            role="group"
+            aria-label="Date range filter"
+            className="fb-glass-pill flex max-w-full items-center overflow-x-auto rounded-full border border-[var(--fb-glass-outer-border)] p-0.5"
+          >
+            {DATE_PRESETS.map((preset) => {
+              const active = datePreset === preset.id;
+              return (
+                <motion.button
+                  key={preset.id}
+                  type="button"
+                  whileTap={IOS_TAP_SCALE}
+                  onClick={() => onDatePresetChange(preset.id)}
+                  className={`fb-focus relative shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors duration-150 ${
+                    active
+                      ? 'text-[var(--fb-accent)]'
+                      : 'text-[var(--fb-text-secondary)] hover:text-[var(--fb-text)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="date-preset-pill"
+                      transition={IOS_SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="fb-glass-nav-active pointer-events-none absolute inset-0 rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10">{preset.label}</span>
+                </motion.button>
+              );
+            })}
+          </div>
+
+          {datePreset === 'custom' && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="Start date"
+                value={customStart}
+                onChange={(e) => onCustomStartChange(e.target.value)}
+                className="fb-input h-8 rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2 text-[12.5px] text-[var(--fb-text)] tabular-nums"
+              />
+              <span className="text-[12px] text-[var(--fb-text-muted)]">to</span>
+              <input
+                type="date"
+                aria-label="End date"
+                value={customEnd}
+                onChange={(e) => onCustomEndChange(e.target.value)}
+                className="fb-input h-8 rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2 text-[12.5px] text-[var(--fb-text)] tabular-nums"
+              />
+            </div>
+          )}
+
+          {/* Customer dropdown (desktop sits inline right after Date Pills) */}
+          <div className="hidden sm:block">
+            <CustomerDropdown
+              customers={customers}
+              value={customerFilter}
+              onChange={onCustomerFilterChange}
+            />
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="fb-focus hidden h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)] sm:flex"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
+
+        {/* Row 3 on mobile (Customer left + Expand/Megapill right) | Desktop: Expand + Megapill before Search */}
+        <div className="order-3 flex items-center justify-between gap-2 sm:order-2 sm:ml-auto sm:justify-end">
+          <div className="flex min-w-0 items-center gap-1.5 sm:hidden">
+            <CustomerDropdown
+              customers={customers}
+              value={customerFilter}
+              onChange={onCustomerFilterChange}
+            />
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                aria-label="Reset filters"
+                className="fb-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {viewMode !== 'flat' && dateGroupCount > 0 && (
+              <motion.button
+                type="button"
+                whileTap={IOS_TAP_SCALE}
+                onClick={onToggleExpandAllGroups}
+                title={allGroupsExpanded ? 'Collapse all date groups' : 'Expand all date groups'}
+                className="fb-glass-pill fb-focus flex h-8.5 items-center gap-1.5 rounded-full border border-[var(--fb-glass-outer-border)] px-2.5 text-[12px] font-medium text-[var(--fb-text-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--fb-border-strong)] hover:bg-[var(--fb-surface)] hover:text-[var(--fb-text)] sm:px-3"
+              >
+                {allGroupsExpanded ? (
+                  <ChevronsDownUp className="h-3.5 w-3.5 stroke-[1.75]" />
+                ) : (
+                  <ChevronsUpDown className="h-3.5 w-3.5 stroke-[1.75]" />
+                )}
+                <span className="hidden 2xl:inline">
+                  {allGroupsExpanded ? 'Collapse' : 'Expand'}
+                </span>
+              </motion.button>
+            )}
+
+            <div
+              role="group"
+              aria-label="Row grouping"
+              className="fb-glass-pill flex items-center rounded-full border border-[var(--fb-glass-outer-border)] p-0.5"
+            >
+              {(
+                [
+                  { id: 'grouped', label: 'Grouped', title: 'Fully grouped: Date → Customer → Items', icon: Layers },
+                  { id: 'date', label: 'Date', title: 'Date-wise: Date → Items', icon: Calendar },
+                  { id: 'customer', label: 'Customer', title: 'Customer-wise: Customer → Items', icon: Users },
+                  { id: 'flat', label: 'Flat', title: 'Flat table rows', icon: List },
+                ] as Array<{ id: LedgerViewMode; label: string; title: string; icon: typeof Layers }>
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = viewMode === opt.id;
+                return (
+                  <motion.button
+                    key={opt.id}
+                    type="button"
+                    whileTap={IOS_TAP_SCALE}
+                    title={opt.title}
+                    onClick={() => onViewModeChange(opt.id)}
+                    className={`fb-focus relative flex h-7 items-center gap-1 rounded-full px-2 text-[11.5px] font-medium transition-colors duration-150 sm:px-2.5 ${
+                      active
+                        ? 'text-[var(--fb-accent)]'
+                        : 'text-[var(--fb-text-secondary)] hover:text-[var(--fb-text)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="view-mode-pill"
+                        transition={IOS_SPRING_SNAPPY}
+                        aria-hidden="true"
+                        className="fb-glass-nav-active pointer-events-none absolute inset-0 rounded-full"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10 hidden xl:inline">{opt.label}</span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Active drill-down chips */}

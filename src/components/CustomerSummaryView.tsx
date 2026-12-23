@@ -170,8 +170,8 @@ export function CustomerSummaryView({
         </div>
       </div>
 
-      {/* Table */}
-      <div className="min-h-0 flex-1 overflow-auto bg-[var(--fb-surface)]/88 backdrop-blur-sm">
+      {/* Table (desktop) & Zero-horizontal-scroll cards (mobile) */}
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[var(--fb-surface)]/88 backdrop-blur-sm">
         {filtered.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] text-[var(--fb-text-muted)]">
@@ -185,6 +185,136 @@ export function CustomerSummaryView({
             </p>
           </div>
         ) : (
+          <>
+          {/* Mobile iOS Card List (vertical scroll only) */}
+          <div className="space-y-2 p-2.5 md:hidden">
+            {filtered.map((customer) => (
+              <div
+                key={customer.customerName}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectCustomer(customer.customerName)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectCustomer(customer.customerName);
+                  }
+                }}
+                className="fb-glass-card rounded-2xl border border-[var(--fb-glass-outer-border)] px-3.5 py-3 transition-transform active:scale-[0.985]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14.5px] font-semibold text-[var(--fb-text)]">
+                      {customer.customerName}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {customer.address && (
+                        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface-muted)]/85 px-2 py-0.5 text-[11px] font-medium text-[var(--fb-text-secondary)]">
+                          <MapPin className="h-2.5 w-2.5 shrink-0 text-[var(--fb-accent)]" />
+                          <span className="truncate">{customer.address}</span>
+                        </span>
+                      )}
+                      {customer.referencePerson && (
+                        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--fb-accent)]">
+                          <UserCheck className="h-2.5 w-2.5 shrink-0" />
+                          <span className="truncate">Ref: {customer.referencePerson}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="tabular-nums text-[15px] font-bold text-[var(--fb-accent)]">
+                      {formatCurrency(customer.totalAmount, currency)}
+                    </div>
+                    <div className="mt-0.5 tabular-nums text-[11px] text-[var(--fb-text-muted)]">
+                      {customer.totalTransactions} txns · {formatQuantity(customer.totalQuantity)} qty
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--fb-border-subtle)] pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {customer.pendingAmount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onJumpToTransaction(
+                            customer.customerName,
+                            customer.pendingDate || customer.lastTransactionDate,
+                          );
+                        }}
+                        className="inline-flex items-center gap-0.5 rounded-full border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fb-warn)]"
+                      >
+                        <span>{formatCurrency(customer.pendingAmount, currency)}</span>
+                        <ArrowUpRight className="h-2.5 w-2.5" />
+                      </button>
+                    ) : customer.hasPendingNote && customer.pendingDate ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onJumpToTransaction(customer.customerName, customer.pendingDate!);
+                        }}
+                        className="inline-flex items-center gap-0.5 rounded-full border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--fb-warn)]"
+                      >
+                        <span>Pending</span>
+                        <ArrowUpRight className="h-2.5 w-2.5" />
+                      </button>
+                    ) : null}
+                    {customer.extraAmount > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onJumpToTransaction(
+                            customer.customerName,
+                            customer.extraDate || customer.lastTransactionDate,
+                          );
+                        }}
+                        className="inline-flex items-center gap-0.5 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fb-accent)]"
+                      >
+                        <span>+{formatCurrency(customer.extraAmount, currency)}</span>
+                        <ArrowUpRight className="h-2.5 w-2.5" />
+                      </button>
+                    )}
+                    {customer.lastTransactionDate && (
+                      <span className="tabular-nums text-[11px] text-[var(--fb-text-muted)]">
+                        {formatDisplayDate(customer.lastTransactionDate)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      aria-label={`Edit details for ${customer.customerName}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditCustomer(customer.customerName);
+                      }}
+                      className="rounded-full p-1.5 text-[var(--fb-text-muted)] hover:bg-[var(--fb-surface-active)] hover:text-[var(--fb-accent)]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${customer.customerName}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteCustomer(customer.customerName);
+                      }}
+                      className="rounded-full p-1.5 text-[var(--fb-text-muted)] hover:bg-[var(--fb-danger-soft)] hover:text-[var(--fb-danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                    <ChevronRight className="h-4 w-4 text-[var(--fb-text-muted)]" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[920px] border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[var(--fb-surface-muted)]/92 backdrop-blur-md">
               <tr>
@@ -360,19 +490,21 @@ export function CustomerSummaryView({
               ))}
             </tbody>
           </table>
+          </div>
+          </>
         )}
       </div>
 
       {/* Bottom Sticky Summary Bar */}
-      <footer className="fb-glass-chrome flex h-12 shrink-0 items-center justify-between gap-4 border-t border-[var(--fb-glass-outer-border)] px-4">
-        <span className="text-[13px] font-medium text-[var(--fb-text-secondary)] tabular-nums">
+      <footer className="fb-glass-chrome flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--fb-glass-outer-border)] px-3 py-2 sm:h-12 sm:flex-nowrap sm:px-4 sm:py-0">
+        <span className="text-[12.5px] font-medium text-[var(--fb-text-secondary)] tabular-nums sm:text-[13px]">
           <strong className="font-bold text-[var(--fb-text)]">{filtered.length}</strong>{' '}
           {filtered.length === 1 ? 'customer' : 'customers'}
         </span>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3 sm:gap-5">
           {totals.pending > 0 && (
             <>
-              <div className="flex items-baseline gap-2">
+              <div className="hidden items-baseline gap-2 sm:flex">
                 <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-warn)]">
                   Pending
                 </span>
@@ -380,12 +512,12 @@ export function CustomerSummaryView({
                   {formatCurrency(totals.pending, currency)}
                 </span>
               </div>
-              <div className="h-5 w-px bg-[var(--fb-border)]" />
+              <div className="hidden h-5 w-px bg-[var(--fb-border)] sm:block" />
             </>
           )}
           {totals.extra > 0 && (
             <>
-              <div className="flex items-baseline gap-2">
+              <div className="hidden items-baseline gap-2 sm:flex">
                 <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-accent)]">
                   Extra
                 </span>
@@ -393,23 +525,23 @@ export function CustomerSummaryView({
                   {formatCurrency(totals.extra, currency)}
                 </span>
               </div>
-              <div className="h-5 w-px bg-[var(--fb-border)]" />
+              <div className="hidden h-5 w-px bg-[var(--fb-border)] sm:block" />
             </>
           )}
-          <div className="flex items-baseline gap-2">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]">
-              Total Quantity
+          <div className="flex items-baseline gap-1.5 sm:gap-2">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)] sm:text-[11.5px]">
+              Qty
             </span>
-            <span className="tabular-nums text-[15.5px] font-bold text-[var(--fb-text)]">
+            <span className="tabular-nums text-[13.5px] font-bold text-[var(--fb-text)] sm:text-[15.5px]">
               {formatQuantity(totals.qty)}
             </span>
           </div>
-          <div className="h-5 w-px bg-[var(--fb-border)]" />
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]">
-              Combined Total
+          <div className="h-4 w-px bg-[var(--fb-border)] sm:h-5" />
+          <div className="flex items-baseline gap-1.5 sm:gap-2.5">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)] sm:text-[11.5px]">
+              Total
             </span>
-            <span className="tabular-nums text-[19px] font-bold tracking-tight text-[var(--fb-accent)]">
+            <span className="tabular-nums text-[15px] font-bold tracking-tight text-[var(--fb-accent)] sm:text-[19px]">
               {formatCurrency(totals.amount, currency)}
             </span>
           </div>

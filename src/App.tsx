@@ -70,7 +70,10 @@ const INITIAL_SYNC: SyncStatus = {
 
 export interface AppProps {
   webRoute?: '/app' | '/login' | '/signup';
-  onWebNavigate?: (to: '/' | '/privacy' | '/app' | '/login' | '/signup') => void;
+  onWebNavigate?: (
+    to: '/' | '/privacy' | '/app' | '/login' | '/signup',
+    opts?: { replace?: boolean },
+  ) => void;
 }
 
 export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
@@ -280,12 +283,12 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
     (next: AuthRoute) => {
       setAuthRoute(next);
       if (onWebNavigate) {
-        onWebNavigate(next);
+        onWebNavigate(next, { replace: true });
         return;
       }
       const targetHash = `#${next}`;
       if (window.location.hash !== targetHash) {
-        window.location.hash = targetHash;
+        window.history.replaceState(null, '', targetHash);
       }
     },
     [onWebNavigate],
@@ -322,14 +325,14 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
       const isAuthPath = webRoute === '/login' || webRoute === '/signup';
       if (!isAuthenticated && !offlineMode) {
         if (!isAuthPath) {
-          onWebNavigate('/login');
+          onWebNavigate('/login', { replace: true });
           setAuthRoute('/login');
         }
         return;
       }
       if ((isAuthenticated || offlineMode) && !showAuthModal && !needsSheetChoice) {
         if (webRoute !== '/app') {
-          onWebNavigate('/app');
+          onWebNavigate('/app', { replace: true });
         }
       }
       return;
@@ -340,7 +343,7 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
 
     if (!isAuthenticated && !offlineMode) {
       if (!isAuthHash) {
-        window.location.hash = '#/login';
+        window.history.replaceState(null, '', '#/login');
         setAuthRoute('/login');
       }
       return;
@@ -348,7 +351,7 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
 
     if ((isAuthenticated || offlineMode) && !showAuthModal && !needsSheetChoice) {
       if (hash !== '#/dashboard') {
-        window.location.hash = '#/dashboard';
+        window.history.replaceState(null, '', '#/dashboard');
       }
     }
   }, [loading, fatalError, appState, isAuthenticated, offlineMode, showAuthModal, isWeb, webRoute, onWebNavigate]);
@@ -786,18 +789,18 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
             setShowAuthModal(false);
             setOfflineMode(false);
             if (onWebNavigate) {
-              onWebNavigate('/app');
+              onWebNavigate('/app', { replace: true });
             } else {
-              window.location.hash = '#/dashboard';
+              window.history.replaceState(null, '', '#/dashboard');
             }
           }}
           onContinueOffline={() => {
             setShowAuthModal(false);
             setOfflineMode(true);
             if (onWebNavigate) {
-              onWebNavigate('/app');
+              onWebNavigate('/app', { replace: true });
             } else {
-              window.location.hash = '#/dashboard';
+              window.history.replaceState(null, '', '#/dashboard');
             }
             if (!window.filebase) return;
             void window.filebase.updateSettings({ onboardingDismissed: true }).then(setAppState);

@@ -117,7 +117,7 @@ export function WebRoot() {
         ) : (
           <AppWorkspace
             webRoute={route === '/signup' ? '/signup' : route === '/login' ? '/login' : '/app'}
-            onWebNavigate={(target) => navigate(target)}
+            onWebNavigate={(target, opts) => navigate(target, opts)}
           />
         )}
       </Suspense>

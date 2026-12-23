@@ -236,6 +236,16 @@ export function MobileDrawer({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={IOS_SPRING_SHEET}
+            drag="x"
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 320 }}
+            dragElastic={{ left: 0, right: 0.25 }}
+            onDragEnd={(_e, info) => {
+              if (info.offset.x > 75 || info.velocity.x > 350) {
+                onDrawerOpenChange(false);
+              }
+            }}
+            style={{ touchAction: 'pan-y' }}
             className="fb-glass-modal relative flex h-full w-[min(86vw,310px)] flex-col justify-between overflow-y-auto p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]"
           >
             <div className="space-y-6">
