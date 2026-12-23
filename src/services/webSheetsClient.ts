@@ -687,7 +687,9 @@ export async function pushAllToSheetWeb(
   }
 
   if (formatRequests.length > 0) {
-    await apiFetch(`${SHEETS_API}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, accessToken, {
+    // Apply cosmetic cell formatting asynchronously so Sync finishes immediately
+    // once values are safely saved in Google Sheets (avoids long spinner on large sheets).
+    void apiFetch(`${SHEETS_API}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, accessToken, {
       method: 'POST',
       body: JSON.stringify({ requests: formatRequests }),
     }).catch(() => {});
