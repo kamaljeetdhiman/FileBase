@@ -100,9 +100,9 @@ const SECTIONS = [
     title: 'Contact Information',
     body: [
       'If you have questions about this Privacy Policy, your data rights, or FileBase’s Google API usage, please contact us:',
-      '• Operator: [Your Company / Developer Name]',
-      '• Support Email: [support@yourdomain.com]',
-      '• Website: [https://yourdomain.com]',
+      '• Operator: Kamaljeet Singh',
+      '• Support Email: dhiman7727.kamaljeet@gmail.com',
+      '• Website: https://filebase-lake.vercel.app/privacy',
     ],
   },
 ];

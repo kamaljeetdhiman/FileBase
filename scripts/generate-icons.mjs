@@ -183,6 +183,7 @@ const sizes = [16, 32, 48, 64, 128, 256];
 const pngs = sizes.map((s) => renderIcon(s));
 fs.writeFileSync(path.join(OUTPUT_DIR, 'icon.png'), pngs[pngs.length - 1]);
 fs.writeFileSync(path.join(OUTPUT_DIR, 'icon.ico'), encodeIco(pngs, sizes));
+fs.writeFileSync(path.join(OUTPUT_DIR, 'google-oauth-logo-120.png'), renderIcon(120));
 fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'apple-touch-icon.png'), renderIcon(180));
 fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'icon-192.png'), renderIcon(192));
 fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'icon-512.png'), renderIcon(512));
