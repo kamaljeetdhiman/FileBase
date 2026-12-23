@@ -46,6 +46,20 @@ declare global {
       accounts?: {
         oauth2?: {
           revoke?: (token: string, done?: () => void) => void;
+          initTokenClient?: (config: {
+            client_id: string;
+            scope: string;
+            prompt?: string;
+            callback: (resp: {
+              access_token?: string;
+              expires_in?: number | string;
+              error?: string;
+              error_description?: string;
+            }) => void;
+            error_callback?: (err: { type?: string; message?: string }) => void;
+          }) => {
+            requestAccessToken: (override?: { prompt?: string }) => void;
+          };
         };
       };
     };
@@ -510,38 +524,140 @@ export function createWebBridge(): FileBaseBridge {
         );
       }
 
-      // Same-tab OAuth 2.0 redirect flow — works on EVERY browser and mobile device
-      // without ever triggering a popup blocker.
-      const csrfState = makeId();
-      try {
-        window.sessionStorage.setItem(
-          OAUTH_PENDING_KEY,
-          JSON.stringify({
-            state: csrfState,
-            mode: options?.mode || 'signin',
-            autoCreateSheet: Boolean(options?.autoCreateSheet),
-            sheetTitle: options?.sheetTitle || DEFAULT_SHEET_TITLE,
-          }),
-        );
-      } catch {
-        // Ignore sessionStorage errors
+      const startRedirectFallback = (): Promise<never> => {
+        const csrfState = makeId();
+        try {
+          window.sessionStorage.setItem(
+            OAUTH_PENDING_KEY,
+            JSON.stringify({
+              state: csrfState,
+              mode: options?.mode || 'signin',
+              autoCreateSheet: Boolean(options?.autoCreateSheet),
+              sheetTitle: options?.sheetTitle || DEFAULT_SHEET_TITLE,
+            }),
+          );
+        } catch {
+          // Ignore sessionStorage errors
+        }
+
+        const redirectUri = `${window.location.origin}/app`;
+        const authParams = new URLSearchParams({
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          response_type: 'token',
+          scope: GOOGLE_SCOPES,
+          include_granted_scopes: 'true',
+          prompt: options?.mode === 'signup' ? 'consent' : 'select_account',
+          state: csrfState,
+        });
+
+        window.location.replace(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`);
+        return new Promise(() => {});
+      };
+
+      const initTokenClient = window.google?.accounts?.oauth2?.initTokenClient;
+      if (typeof initTokenClient !== 'function') {
+        // GIS script hasn't loaded (offline/adblocker) — fall back cleanly to redirect flow
+        return startRedirectFallback();
       }
 
-      const redirectUri = `${window.location.origin}/app`;
-      const authParams = new URLSearchParams({
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        response_type: 'token',
-        scope: GOOGLE_SCOPES,
-        include_granted_scopes: 'true',
-        prompt: options?.mode === 'signup' ? 'consent' : 'select_account',
-        state: csrfState,
+      // Option A (Preferred): Google Identity Services Popup Auth.
+      // Main browser tab NEVER navigates to accounts.google.com, so pressing Back
+      // cannot ever return to Google's account picker.
+      return new Promise((resolve, reject) => {
+        pendingTokenReject = reject;
+        const tokenClient = initTokenClient({
+          client_id: clientId,
+          scope: GOOGLE_SCOPES,
+          prompt: options?.mode === 'signup' ? 'consent' : 'select_account',
+          callback: (resp) => {
+            pendingTokenReject = null;
+            if (resp.error || !resp.access_token) {
+              if (resp.error === 'access_denied' || resp.error === 'popup_closed') {
+                reject(new Error('Sign-in cancelled.'));
+              } else {
+                reject(new Error(resp.error_description || resp.error || 'Google sign-in failed.'));
+              }
+              return;
+            }
+            const accessToken = resp.access_token;
+            const expiresIn = Number(resp.expires_in) || 3500;
+            void (async () => {
+              let autoCreatedSheet = false;
+              state.auth.accessToken = accessToken;
+              state.auth.tokenExpiresAt = Date.now() + expiresIn * 1000;
+              persist();
+              try {
+                state.auth.userEmail = await fetchUserEmailWeb(accessToken);
+                persist();
+              } catch {
+                // Non-fatal if userinfo fails
+              }
+
+              if (!state.settings.sheetId) {
+                try {
+                  const targetTitle = options?.sheetTitle || DEFAULT_SHEET_TITLE;
+                  const existing = await findExistingLedgerSheetWeb(accessToken, targetTitle);
+                  if (existing) {
+                    state.settings.sheetId = existing.spreadsheetId;
+                    state.settings.sheetTitle = existing.sheetTitle;
+                    state.settings.sheetTabName = existing.sheetTabName;
+                    state.settings.numericSheetId = existing.numericSheetId;
+                  } else if (options?.autoCreateSheet) {
+                    const created = await createLedgerSheetWeb(accessToken, targetTitle);
+                    state.settings.sheetId = created.spreadsheetId;
+                    state.settings.sheetTitle = created.sheetTitle;
+                    state.settings.sheetTabName = created.sheetTabName;
+                    state.settings.numericSheetId = created.numericSheetId;
+                    autoCreatedSheet = true;
+                  }
+                } catch (err) {
+                  state.lastError =
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not connect or create Business Ledger sheet.';
+                }
+              }
+
+              syncStateKind = state.settings.sheetId ? 'idle' : 'unconfigured';
+              persist();
+              emitAuth();
+              emitStatus();
+
+              if (state.settings.sheetId) {
+                void syncNow({ pullAfterFlush: true });
+              }
+
+              resolve({
+                ...toPublicAppState(state),
+                autoCreatedSheet,
+              });
+            })();
+          },
+          error_callback: (err) => {
+            pendingTokenReject = null;
+            if (err?.type === 'popup_failed_to_open') {
+              // Browser blocked popup (strict mobile setting) — fall back to redirect
+              void startRedirectFallback();
+              return;
+            }
+            if (err?.type === 'popup_closed') {
+              reject(new Error('Sign-in cancelled.'));
+              return;
+            }
+            reject(new Error(err?.message || 'Google sign-in popup was closed.'));
+          },
+        });
+
+        try {
+          tokenClient.requestAccessToken({
+            prompt: options?.mode === 'signup' ? 'consent' : 'select_account',
+          });
+        } catch {
+          pendingTokenReject = null;
+          void startRedirectFallback();
+        }
       });
-
-      window.location.replace(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`);
-
-      // Keep the button in its loading state while the browser navigates to Google
-      return new Promise(() => {});
     },
 
     async cancelSignIn() {
