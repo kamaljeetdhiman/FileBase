@@ -1,0 +1,25 @@
+# FileBase
+
+> FileBase is a fast, offline-ready business ledger synced directly with the user's own Google Sheet. Available as a Windows desktop app and a responsive web companion.
+
+## Key Links
+
+- [Website](https://filebase-lake.vercel.app/): Product overview, features, and live preview.
+- [Web App](https://filebase-lake.vercel.app/app): Launch the browser-based business ledger (requires Google Sign-In or offline mode).
+- [Privacy Policy](https://filebase-lake.vercel.app/privacy): Data ownership, Google Drive permissions, and privacy details.
+- [Windows Desktop Download](https://github.com/kamaljeetdhiman/FileBase/releases/latest): Latest NSIS installer (`FileBase-Setup-1.0.0.exe`).
+- [GitHub Repository](https://github.com/kamaljeetdhiman/FileBase): Releases, documentation, and issue tracker.
+
+## Core Features
+
+- Multi-item customer visit entry with autocomplete, live totals, notes, address tags, and reference people.
+- Automatic monthly tabs synced directly with Google Sheets in the user's own Google Drive.
+- Offline-first caching with automatic three-way merge when reconnecting.
+- Monthly sales charts, customer summaries, pending/extra tracking, and instant search (`Ctrl + K`).
+- Drag-and-drop Excel (`.xlsx`, `.xls`) and CSV import.
+- Responsive mobile, tablet, and desktop layouts with dark and light themes.
+
+## Contact
+
+- Operator: Kamaljeet Singh
+- Email: dhiman7727.kamaljeet@gmail.com

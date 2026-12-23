@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "FileBase",
+  "description": "A fast, offline-ready business ledger synced directly with Google Sheets.",
+  "url": "https://filebase-lake.vercel.app",
+  "version": "1.0.0",
+  "contact": {
+    "name": "Kamaljeet Singh",
+    "email": "dhiman7727.kamaljeet@gmail.com"
+  },
+  "resources": [
+    {
+      "name": "Homepage",
+      "url": "https://filebase-lake.vercel.app/",
+      "type": "text/html",
+      "description": "Product overview, features, and download links."
+    },
+    {
+      "name": "Web App",
+      "url": "https://filebase-lake.vercel.app/app",
+      "type": "text/html",
+      "description": "Responsive browser-based business ledger synced with Google Sheets."
+    },
+    {
+      "name": "Privacy Policy",
+      "url": "https://filebase-lake.vercel.app/privacy",
+      "type": "text/html",
+      "description": "Privacy policy and Google Drive data ownership disclosures."
+    },
+    {
+      "name": "llms.txt",
+      "url": "https://filebase-lake.vercel.app/llms.txt",
+      "type": "text/plain",
+      "description": "Concise machine-readable overview of FileBase."
+    },
+    {
+      "name": "Windows Installer",
+      "url": "https://github.com/kamaljeetdhiman/FileBase/releases/latest",
+      "type": "application/octet-stream",
+      "description": "Latest Windows desktop installer release."
+    }
+  ]
+}

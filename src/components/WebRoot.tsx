@@ -2,7 +2,6 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { MotionConfig, motion } from 'framer-motion';
 import { isElectronRuntime, useWebRoute } from '../lib/router';
-import { createWebBridge } from '../services/webBridge';
 import { IOS_SPRING_GENTLE } from '../utils/motion';
 import { runThemeTransition } from '../utils/themeTransition';
 import { BrandMark } from './BrandMark';
@@ -13,7 +12,15 @@ const LandingPage = lazy(() =>
 const PrivacyPolicyPage = lazy(() =>
   import('../pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
 );
-const AppWorkspace = lazy(() => import('../App'));
+// Lazily load webBridge (and its heavy xlsx dependency) ONLY when entering /app, /login, or /signup
+// so the public landing page stays ultra-fast and small.
+const AppWorkspace = lazy(async () => {
+  if (!isElectronRuntime() && typeof window !== 'undefined' && !window.filebase) {
+    const { createWebBridge } = await import('../services/webBridge');
+    window.filebase = createWebBridge();
+  }
+  return import('../App');
+});
 
 const WEB_THEME_KEY = 'filebase_public_theme';
 
@@ -59,12 +66,6 @@ export function WebRoot() {
   const isElectron = isElectronRuntime();
   const [route, navigate] = useWebRoute();
   const [publicTheme, setPublicTheme] = useState<'light' | 'dark'>(loadInitialPublicTheme);
-
-  // Ensure browser bridge exists synchronously BEFORE <AppWorkspace /> mounts its effects
-  const isAppRoute = route === '/app' || route === '/login' || route === '/signup';
-  if (!isElectron && isAppRoute && typeof window !== 'undefined' && !window.filebase) {
-    window.filebase = createWebBridge();
-  }
 
   useEffect(() => {
     if (isElectron) return;
