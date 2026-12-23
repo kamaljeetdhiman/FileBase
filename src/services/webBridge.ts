@@ -39,28 +39,11 @@ import {
   type WebPersistedState,
 } from './webStore';
 
-interface GoogleTokenResponse {
-  access_token?: string;
-  expires_in?: number;
-  error?: string;
-  error_description?: string;
-}
-
-interface GoogleTokenClient {
-  requestAccessToken: (override?: { prompt?: string }) => void;
-}
-
 declare global {
   interface Window {
     google?: {
       accounts?: {
         oauth2?: {
-          initTokenClient: (config: {
-            client_id: string;
-            scope: string;
-            callback: (resp: GoogleTokenResponse) => void;
-            error_callback?: (err: { type?: string; message?: string }) => void;
-          }) => GoogleTokenClient;
           revoke?: (token: string, done?: () => void) => void;
         };
       };
@@ -73,35 +56,6 @@ function makeId(): string {
     return crypto.randomUUID();
   }
   return `fb-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-let gsiScriptPromise: Promise<void> | null = null;
-function loadGoogleIdentityScript(): Promise<void> {
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  if (gsiScriptPromise) return gsiScriptPromise;
-  gsiScriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Failed to load Google Sign-In.')), {
-        once: true,
-      });
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      gsiScriptPromise = null;
-      reject(new Error('Could not load Google Identity Services. Check your connection.'));
-    };
-    document.head.appendChild(script);
-  });
-  return gsiScriptPromise;
 }
 
 function pickLocalFile(): Promise<File | null> {
@@ -390,11 +344,84 @@ export function createWebBridge(): FileBaseBridge {
     return profile;
   };
 
+  const OAUTH_PENDING_KEY = 'filebase_web_oauth_pending';
+
+  const completeRedirectIfPresent = async () => {
+    const rawHash = window.location.hash || '';
+    if (!rawHash.includes('access_token=') && !rawHash.includes('error=')) return;
+
+    const params = new URLSearchParams(rawHash.startsWith('#') ? rawHash.slice(1) : rawHash);
+    // Strip token/error from address bar immediately
+    window.history.replaceState({}, '', window.location.pathname + window.location.search);
+
+    const savedRaw = window.sessionStorage.getItem(OAUTH_PENDING_KEY);
+    window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
+    let pending: {
+      state?: string;
+      mode?: 'signup' | 'signin';
+      autoCreateSheet?: boolean;
+      sheetTitle?: string;
+    } | null = null;
+    try {
+      pending = savedRaw ? JSON.parse(savedRaw) : null;
+    } catch {
+      pending = null;
+    }
+
+    const oauthErr = params.get('error');
+    if (oauthErr) {
+      state.lastError = params.get('error_description') || oauthErr;
+      syncStateKind = 'auth_required';
+      persist();
+      emitStatus();
+      return;
+    }
+
+    const returnedState = params.get('state') || '';
+    if (pending?.state && returnedState && pending.state !== returnedState) {
+      state.lastError = 'Google sign-in state mismatch. Please try again.';
+      syncStateKind = 'auth_required';
+      persist();
+      emitStatus();
+      return;
+    }
+
+    const accessToken = params.get('access_token');
+    if (!accessToken) return;
+
+    const expiresIn = Number(params.get('expires_in')) || 3500;
+    state.auth.accessToken = accessToken;
+    state.auth.tokenExpiresAt = Date.now() + expiresIn * 1000;
+    state.auth.userEmail = await fetchUserEmailWeb(accessToken);
+
+    if (pending?.autoCreateSheet && !state.settings.sheetId) {
+      try {
+        const created = await createLedgerSheetWeb(
+          accessToken,
+          pending.sheetTitle || DEFAULT_SHEET_TITLE,
+        );
+        state.settings.sheetId = created.spreadsheetId;
+        state.settings.sheetTitle = created.sheetTitle;
+        state.settings.sheetTabName = created.sheetTabName;
+        state.settings.numericSheetId = created.numericSheetId;
+      } catch (err) {
+        state.lastError = err instanceof Error ? err.message : 'Could not create Business Ledger sheet.';
+      }
+    }
+
+    syncStateKind = state.settings.sheetId ? 'idle' : 'unconfigured';
+    persist();
+    emitAuth();
+    emitStatus();
+
+    if (state.settings.sheetId) {
+      void syncNow({ pullAfterFlush: true });
+    }
+  };
+
   const bridge: FileBaseBridge = {
     async bootstrap() {
-      // Preload Google Identity Services immediately so clicking "Continue with Google"
-      // can open the popup synchronously inside the user gesture (avoids popup blockers).
-      void loadGoogleIdentityScript().catch(() => {});
+      await completeRedirectIfPresent();
       emitAuth();
       return {
         ...toPublicAppState(state),
@@ -459,90 +486,38 @@ export function createWebBridge(): FileBaseBridge {
         );
       }
 
-      const completeAuth = async (tokenResp: GoogleTokenResponse) => {
-        const accessToken = tokenResp.access_token!;
-        const expiresIn = Number(tokenResp.expires_in) || 3500;
-        state.auth.accessToken = accessToken;
-        state.auth.tokenExpiresAt = Date.now() + expiresIn * 1000;
-        state.auth.userEmail = await fetchUserEmailWeb(accessToken);
-
-        let autoCreatedSheet = false;
-        if (options?.autoCreateSheet && !state.settings.sheetId) {
-          const created = await createLedgerSheetWeb(
-            accessToken,
-            options.sheetTitle || DEFAULT_SHEET_TITLE,
-          );
-          state.settings.sheetId = created.spreadsheetId;
-          state.settings.sheetTitle = created.sheetTitle;
-          state.settings.sheetTabName = created.sheetTabName;
-          state.settings.numericSheetId = created.numericSheetId;
-          autoCreatedSheet = true;
-        }
-
-        syncStateKind = state.settings.sheetId ? 'idle' : 'unconfigured';
-        persist();
-        emitAuth();
-        emitStatus();
-
-        if (state.settings.sheetId) {
-          void syncNow({ pullAfterFlush: true });
-        }
-
-        return { ...toPublicAppState(state), autoCreatedSheet };
-      };
-
-      const startPopup = (): Promise<GoogleTokenResponse> => {
-        const oauth2 = window.google?.accounts?.oauth2;
-        if (!oauth2) {
-          return Promise.reject(
-            new Error('Google Sign-In is still loading. Please click Continue with Google again.'),
-          );
-        }
-        return new Promise<GoogleTokenResponse>((resolve, reject) => {
-          pendingTokenReject = reject;
-          const client = oauth2.initTokenClient({
-            client_id: clientId,
-            scope: GOOGLE_SCOPES,
-            callback: (resp) => {
-              pendingTokenReject = null;
-              if (resp.error || !resp.access_token) {
-                reject(
-                  new Error(
-                    resp.error_description || resp.error || 'Google sign-in was cancelled.',
-                  ),
-                );
-                return;
-              }
-              resolve(resp);
-            },
-            error_callback: (err) => {
-              pendingTokenReject = null;
-              if (err?.type === 'popup_failed_to_open') {
-                reject(
-                  new Error(
-                    'Your browser blocked the Google Sign-In popup. Allow popups for this site and click Continue with Google again.',
-                  ),
-                );
-                return;
-              }
-              reject(new Error(err?.message || 'Google sign-in window was closed.'));
-            },
-          });
-          // Must run synchronously inside the click gesture so browsers allow the popup
-          client.requestAccessToken({
-            prompt: options?.mode === 'signup' ? 'consent' : 'select_account',
-          });
-        });
-      };
-
-      // If GIS is already loaded (preloaded on bootstrap / <head>), invoke synchronously!
-      if (window.google?.accounts?.oauth2) {
-        return startPopup().then(completeAuth);
+      // Same-tab OAuth 2.0 redirect flow — works on EVERY browser and mobile device
+      // without ever triggering a popup blocker.
+      const csrfState = makeId();
+      try {
+        window.sessionStorage.setItem(
+          OAUTH_PENDING_KEY,
+          JSON.stringify({
+            state: csrfState,
+            mode: options?.mode || 'signin',
+            autoCreateSheet: Boolean(options?.autoCreateSheet),
+            sheetTitle: options?.sheetTitle || DEFAULT_SHEET_TITLE,
+          }),
+        );
+      } catch {
+        // Ignore sessionStorage errors
       }
 
-      return loadGoogleIdentityScript()
-        .then(() => startPopup())
-        .then(completeAuth);
+      const redirectUri = `${window.location.origin}/app`;
+      const authParams = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'token',
+        scope: GOOGLE_SCOPES,
+        include_granted_scopes: 'true',
+        prompt: options?.mode === 'signup' ? 'consent' : 'select_account',
+        state: csrfState,
+      });
+
+      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`);
+
+      // Keep the button in its loading state while the browser navigates to Google
+      return new Promise(() => {});
     },
 
     async cancelSignIn() {
