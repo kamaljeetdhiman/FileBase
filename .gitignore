@@ -28,6 +28,9 @@ credentials*.json
 *.pem
 *.key
 
+# Local internal setup docs (kept locally, not published to repo)
+GOOGLE_OAUTH_SETUP.md
+
 # Local app runtime cache & user data
 cache.json
 *.bak
