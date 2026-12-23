@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowUpDown, MapPin, UserCheck, Wallet, X, Check } from 'lucide-react';
 import type { CurrencyCode, CustomerProfile } from '../types';
 import { formatCurrency, getCurrencySymbol, roundMoney } from '../utils/format';
+import { SheetFrame } from './SheetFrame';
 
 interface CustomerProfileModalProps {
   customerName: string;
@@ -84,49 +85,52 @@ export function CustomerProfileModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="customer-profile-title"
-      className="animate-fb-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/32 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <SheetFrame
+      ariaLabelledBy="customer-profile-title"
+      maxWidthClass="max-w-md"
+      canDismiss={!saving}
+      onClose={onClose}
     >
-      <div className="animate-fb-modal fb-glass-modal w-full max-w-md overflow-hidden rounded-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--fb-border)] bg-[var(--fb-header-band)] px-5 py-4">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3 border-b border-black/[0.06] px-5 pb-3.5 pt-2 dark:border-white/[0.06]">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fb-accent-soft)] text-[14px] font-bold text-[var(--fb-accent)]">
+            {customerName.trim().charAt(0).toUpperCase() || '?'}
+          </div>
           <div className="min-w-0">
             <h2
               id="customer-profile-title"
-              className="truncate text-[16px] font-bold text-[var(--fb-text)]"
+              className="truncate text-[16px] font-semibold tracking-tight text-[var(--fb-text)]"
             >
               {customerName}
             </h2>
-            <p className="mt-0.5 text-[12.5px] text-[var(--fb-text-secondary)]">
-              Optional address tag &amp; pending / extra balance
+            <p className="mt-0.5 text-[12px] text-[var(--fb-text-secondary)]">
+              Address tag, reference &amp; balance
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close customer details"
-            className="fb-focus rounded-md p-1 text-[var(--fb-text-muted)] hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={saving}
+          aria-label="Close customer details"
+          className="fb-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[var(--fb-text-muted)] transition-colors hover:bg-black/[0.09] hover:text-[var(--fb-text)] disabled:opacity-40 dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        {/* Form */}
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
-          {/* Address Tag */}
-          <div>
+      {/* Form */}
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
+        {/* Address & Reference Inset Group */}
+        <div className="overflow-hidden rounded-2xl border border-black/[0.06] bg-black/[0.025] dark:border-white/[0.07] dark:bg-white/[0.035]">
+          <div className="px-4 py-3">
             <label
               htmlFor="cp-address"
-              className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--fb-text-secondary)]"
+              className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--fb-text-muted)]"
             >
-              <MapPin className="h-3.5 w-3.5 text-[var(--fb-accent)]" />
-              <span>Address Tag (Optional)</span>
+              <MapPin className="h-3 w-3 text-[var(--fb-accent)]" />
+              <span>Address Tag</span>
             </label>
             <input
               id="cp-address"
@@ -134,20 +138,21 @@ export function CustomerProfileModal({
               autoFocus
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="e.g. Model Town, Sector 14, Near Main Market"
-              className="fb-input h-10 w-full rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-3 text-[14px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
+              placeholder="e.g. Model Town, Sector 14"
+              className="w-full bg-transparent text-[14px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] focus:outline-none"
             />
           </div>
 
-          {/* Reference Person */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
+          <div className="mx-4 h-px bg-black/[0.06] dark:bg-white/[0.06]" />
+
+          <div className="px-4 py-3">
+            <div className="mb-1 flex items-center justify-between">
               <label
                 htmlFor="cp-reference"
-                className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--fb-text-secondary)]"
+                className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--fb-text-muted)]"
               >
-                <UserCheck className="h-3.5 w-3.5 text-[var(--fb-accent)]" />
-                <span>Reference Person (Optional)</span>
+                <UserCheck className="h-3 w-3 text-[var(--fb-accent)]" />
+                <span>Reference Person</span>
               </label>
               <button
                 type="button"
@@ -159,7 +164,7 @@ export function CustomerProfileModal({
                   setWasSwapped(true);
                   setApplyToAll(true);
                 }}
-                className="fb-focus inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)]"
+                className="fb-focus inline-flex items-center gap-1 rounded-full bg-[var(--fb-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fb-accent)] transition-opacity hover:opacity-85 active:scale-[0.96]"
               >
                 <ArrowUpDown className="h-3 w-3" />
                 <span>Swap</span>
@@ -170,152 +175,154 @@ export function CustomerProfileModal({
               type="text"
               value={referencePerson}
               onChange={(e) => setReferencePerson(e.target.value)}
-              placeholder="e.g. Dr. Verma, C/O Suresh, Relative / Friend"
-              className="fb-input h-10 w-full rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-3 text-[14px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
+              placeholder="e.g. Dr. Verma, C/O Suresh"
+              className="w-full bg-transparent text-[14px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] focus:outline-none"
             />
-            {wasSwapped && (address.trim() || referencePerson.trim()) && (
-              <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/60 px-2.5 py-1.5 text-[12px] font-medium text-[var(--fb-accent)]">
-                <input
-                  type="checkbox"
-                  checked={applyToAll}
-                  onChange={(e) => setApplyToAll(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-[var(--fb-accent)]"
-                />
-                <span>
-                  Apply to all matching customers &amp; remember for future imports
-                </span>
-              </label>
-            )}
           </div>
+        </div>
 
-          {/* Pending & Extra Amounts */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="cp-pending"
-                className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[var(--fb-warn)]"
-              >
-                Pending ({sym})
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13.5px] font-semibold text-[var(--fb-warn)]">
-                  {sym}
-                </span>
-                <input
-                  id="cp-pending"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={pendingInput}
-                  onChange={(e) => setPendingInput(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  placeholder="0.00"
-                  className="fb-input h-10 w-full rounded-md border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)]/50 pl-7 pr-3 text-right text-[14.5px] font-semibold tabular-nums text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
-                />
-              </div>
-              <p className="mt-1 text-[11px] text-[var(--fb-text-muted)]">
-                Money customer still owes
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="cp-extra"
-                className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[var(--fb-accent)]"
-              >
-                Extra Given ({sym})
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13.5px] font-semibold text-[var(--fb-accent)]">
-                  {sym}
-                </span>
-                <input
-                  id="cp-extra"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={extraInput}
-                  onChange={(e) => setExtraInput(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  placeholder="0.00"
-                  className="fb-input h-10 w-full rounded-md border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/50 pl-7 pr-3 text-right text-[14.5px] font-semibold tabular-nums text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
-                />
-              </div>
-              <p className="mt-1 text-[11px] text-[var(--fb-text-muted)]">
-                Advance / extra credit given
-              </p>
-            </div>
-          </div>
-
-          {/* Live balance summary */}
-          <div className="flex items-center justify-between rounded-lg border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-3.5 py-2.5 text-[13px]">
-            <span className="flex items-center gap-1.5 font-medium text-[var(--fb-text-secondary)]">
-              <Wallet className="h-4 w-4 text-[var(--fb-text-muted)]" />
-              <span>Balance Status</span>
+        {wasSwapped && (address.trim() || referencePerson.trim()) && (
+          <button
+            type="button"
+            onClick={() => setApplyToAll((v) => !v)}
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/50 px-3.5 py-2.5 text-left text-[12px] font-medium text-[var(--fb-accent)] transition-colors"
+          >
+            <span
+              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                applyToAll
+                  ? 'border-[var(--fb-accent)] bg-[var(--fb-accent)] text-white'
+                  : 'border-black/20 bg-transparent dark:border-white/25'
+              }`}
+            >
+              {applyToAll && <Check className="h-2.5 w-2.5 stroke-[3]" />}
             </span>
-            {safePending > 0 && safeExtra > 0 ? (
-              <span className="tabular-nums font-semibold text-[var(--fb-text)]">
-                <span className="text-[var(--fb-warn)]">
-                  {formatCurrency(safePending, currency)} due
-                </span>
-                {' · '}
-                <span className="text-[var(--fb-accent)]">
-                  {formatCurrency(safeExtra, currency)} extra
-                </span>
+            <span>Apply to all matching customers &amp; remember for future imports</span>
+          </button>
+        )}
+
+        {/* Pending & Extra Amounts */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-black/[0.06] bg-black/[0.025] px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.035]">
+            <label
+              htmlFor="cp-pending"
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--fb-warn)]"
+            >
+              Pending ({sym})
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[13.5px] font-medium text-[var(--fb-text-muted)]">
+                {sym}
               </span>
-            ) : safePending > 0 ? (
-              <span className="tabular-nums font-bold text-[var(--fb-warn)]">
-                Pending {formatCurrency(safePending, currency)}
-              </span>
-            ) : safeExtra > 0 ? (
-              <span className="tabular-nums font-bold text-[var(--fb-accent)]">
-                Extra {formatCurrency(safeExtra, currency)}
-              </span>
-            ) : (
-              <span className="font-semibold text-[var(--fb-text-muted)]">Settled</span>
-            )}
+              <input
+                id="cp-pending"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                value={pendingInput}
+                onChange={(e) => setPendingInput(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                placeholder="0.00"
+                className="w-full bg-transparent pl-4 text-right text-[15px] font-semibold tabular-nums text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] focus:outline-none"
+              />
+            </div>
+            <p className="mt-1 text-[10.5px] text-[var(--fb-text-muted)]">Still owed</p>
           </div>
 
-          {error && (
-            <p className="text-[12.5px] font-semibold text-[var(--fb-danger)]">{error}</p>
-          )}
+          <div className="rounded-2xl border border-black/[0.06] bg-black/[0.025] px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.035]">
+            <label
+              htmlFor="cp-extra"
+              className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--fb-accent)]"
+            >
+              Extra ({sym})
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[13.5px] font-medium text-[var(--fb-text-muted)]">
+                {sym}
+              </span>
+              <input
+                id="cp-extra"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                value={extraInput}
+                onChange={(e) => setExtraInput(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                placeholder="0.00"
+                className="w-full bg-transparent pl-4 text-right text-[15px] font-semibold tabular-nums text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] focus:outline-none"
+              />
+            </div>
+            <p className="mt-1 text-[10.5px] text-[var(--fb-text-muted)]">Advance credit</p>
+          </div>
+        </div>
 
-          {/* Footer Buttons */}
-          <div className="flex items-center justify-between gap-2 pt-1">
+        {/* Live balance summary */}
+        <div className="flex items-center justify-between rounded-2xl border border-black/[0.06] bg-black/[0.025] px-4 py-2.5 text-[13px] dark:border-white/[0.07] dark:bg-white/[0.035]">
+          <span className="flex items-center gap-1.5 font-medium text-[var(--fb-text-secondary)]">
+            <Wallet className="h-3.5 w-3.5 text-[var(--fb-text-muted)]" />
+            <span>Balance Status</span>
+          </span>
+          {safePending > 0 && safeExtra > 0 ? (
+            <span className="tabular-nums font-semibold text-[var(--fb-text)]">
+              <span className="text-[var(--fb-warn)]">
+                {formatCurrency(safePending, currency)} due
+              </span>
+              {' · '}
+              <span className="text-[var(--fb-accent)]">
+                {formatCurrency(safeExtra, currency)} extra
+              </span>
+            </span>
+          ) : safePending > 0 ? (
+            <span className="tabular-nums font-semibold text-[var(--fb-warn)]">
+              Pending {formatCurrency(safePending, currency)}
+            </span>
+          ) : safeExtra > 0 ? (
+            <span className="tabular-nums font-semibold text-[var(--fb-accent)]">
+              Extra {formatCurrency(safeExtra, currency)}
+            </span>
+          ) : (
+            <span className="font-medium text-[var(--fb-text-muted)]">Settled</span>
+          )}
+        </div>
+
+        {error && (
+          <p className="text-[12.5px] font-semibold text-[var(--fb-danger)]">{error}</p>
+        )}
+
+        {/* Footer Buttons */}
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setAddress('');
+              setReferencePerson('');
+              setPendingInput('');
+              setExtraInput('');
+            }}
+            className="fb-focus rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[var(--fb-text-muted)] transition-colors hover:bg-black/[0.05] hover:text-[var(--fb-text)] dark:hover:bg-white/[0.08]"
+          >
+            Clear all
+          </button>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setAddress('');
-                setReferencePerson('');
-                setPendingInput('');
-                setExtraInput('');
-              }}
-              className="fb-focus rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--fb-text-muted)] hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
+              onClick={onClose}
+              className="fb-focus h-9 rounded-full bg-black/[0.05] px-4 text-[13px] font-medium text-[var(--fb-text)] transition-colors hover:bg-black/[0.09] active:scale-[0.97] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
             >
-              Clear all
+              Cancel
             </button>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="fb-focus h-9 rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-3.5 text-[13px] font-semibold text-[var(--fb-text-secondary)] hover:bg-[var(--fb-surface-hover)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="fb-btn-primary fb-focus flex h-9 items-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold text-[var(--fb-text-inverse)] disabled:opacity-60"
-              >
-                <Check className="h-4 w-4" />
-                <span>{saving ? 'Saving…' : 'Save Details'}</span>
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="fb-ios-cta fb-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-60"
+            >
+              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+              <span>{saving ? 'Saving…' : 'Save Details'}</span>
+            </button>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </form>
+    </SheetFrame>
   );
 }

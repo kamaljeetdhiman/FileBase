@@ -15,6 +15,7 @@ import type {
   ImportTablePreview,
 } from '../types';
 import { formatCurrency, formatDisplayDate, formatQuantity } from '../utils/format';
+import { SheetFrame } from './SheetFrame';
 
 interface ImportModalProps {
   currency: CurrencyCode;
@@ -253,61 +254,62 @@ export function ImportModal({
   const validCount = mappedResult ? mappedResult.validCount : preview?.totalRows || 0;
 
   return (
-    <div
-      className="animate-fb-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/32 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-modal-title"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !loading && !aiBusy) onClose();
-      }}
+    <SheetFrame
+      ariaLabelledBy="import-modal-title"
+      maxWidthClass="max-w-4xl"
+      canDismiss={!loading && !aiBusy}
+      onClose={onClose}
     >
-      <div className="animate-fb-modal fb-glass-modal flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--fb-border)] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]">
-              <FileSpreadsheet className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 id="import-modal-title" className="text-[15.5px] font-bold text-[var(--fb-text)]">
-                Smart Excel / CSV Import
-              </h2>
-              <p className="text-[12px] text-[var(--fb-text-muted)]">
-                Auto-detects header rows, merged bills, totals, ₹/unit strings &amp; remembers your formats.
-              </p>
-            </div>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 pb-3.5 pt-2 dark:border-white/[0.06]">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]">
+            <FileSpreadsheet className="h-4 w-4" />
           </div>
-          <button
-            type="button"
-            disabled={loading || aiBusy}
-            onClick={onClose}
-            aria-label="Close import modal"
-            className="fb-focus rounded-md p-1.5 text-[var(--fb-text-muted)] hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div>
+            <h2
+              id="import-modal-title"
+              className="text-[16px] font-semibold tracking-tight text-[var(--fb-text)]"
+            >
+              Smart Excel / CSV Import
+            </h2>
+            <p className="text-[12px] text-[var(--fb-text-muted)]">
+              Auto-detects header rows, merged bills, totals, ₹/unit strings &amp; remembers your formats.
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          disabled={loading || aiBusy}
+          onClick={onClose}
+          aria-label="Close import modal"
+          className="fb-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[var(--fb-text-muted)] transition-colors hover:bg-black/[0.09] hover:text-[var(--fb-text)] disabled:opacity-40 dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {error && (
-            <div className="mb-3 flex items-start gap-2 rounded-md border border-[var(--fb-danger-border)] bg-[var(--fb-danger-soft)] px-3 py-2 text-[13px] text-[var(--fb-danger)]">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+      {/* Body */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        {error && (
+          <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--fb-danger-border)] bg-[var(--fb-danger-soft)] px-3.5 py-2.5 text-[13px] text-[var(--fb-danger)]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {aiNote && (
+          <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-3.5 py-2.5 text-[12.5px] text-[var(--fb-accent)]">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{aiNote}</span>
+          </div>
+        )}
+
+        {!preview ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/[0.14] bg-black/[0.025] px-6 py-12 text-center dark:border-white/[0.14] dark:bg-white/[0.03]">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]">
+              <Upload className="h-5 w-5" />
             </div>
-          )}
-
-          {aiNote && (
-            <div className="mb-3 flex items-start gap-2 rounded-md border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-3 py-2 text-[12.5px] text-[var(--fb-accent)]">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{aiNote}</span>
-            </div>
-          )}
-
-          {!preview ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-[var(--fb-border-strong)] bg-[var(--fb-surface-muted)] px-6 py-12 text-center">
-              <Upload className="mb-3 h-8 w-8 text-[var(--fb-accent)]" />
               <h3 className="text-[15px] font-semibold text-[var(--fb-text)]">
                 Choose an Excel (.xlsx / .xls) or CSV file
               </h3>
@@ -318,7 +320,7 @@ export function ImportModal({
                 type="button"
                 disabled={loading}
                 onClick={() => void pickFile()}
-                className="fb-focus mt-5 flex items-center gap-2 rounded-md bg-[var(--fb-accent)] px-4 py-2 text-[13.5px] font-semibold text-[var(--fb-text-inverse)] hover:bg-[var(--fb-accent-hover)] disabled:opacity-60"
+                className="fb-ios-cta fb-focus mt-5 flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-60"
               >
                 <FileSpreadsheet className="h-4 w-4" />
                 <span>{loading ? 'Analyzing file...' : 'Browse Spreadsheet'}</span>
@@ -808,36 +810,35 @@ export function ImportModal({
           )}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 border-t border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-5 py-3">
-          <button
-            type="button"
-            disabled={loading || aiBusy}
-            onClick={onClose}
-            className="fb-focus h-9 rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-3.5 text-[13px] font-semibold text-[var(--fb-text)] hover:bg-[var(--fb-surface-hover)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={!preview || loading || aiBusy || validCount === 0}
-            onClick={() => void commit()}
-            className="fb-focus flex h-9 items-center gap-1.5 rounded-md bg-[var(--fb-accent)] px-4 text-[13px] font-semibold text-[var(--fb-text-inverse)] hover:bg-[var(--fb-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span>
-              {loading
-                ? 'Importing...'
-                : preview
-                  ? `Import ${validCount} Valid Rows${
-                      allSheets && preview.sheetNames.length > 1
-                        ? ` (${preview.sheetNames.length} tabs)`
-                        : ''
-                    }`
-                  : 'Import Rows'}
-            </span>
-          </button>
-        </div>
+      {/* Footer */}
+      <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.02] px-5 py-3 dark:border-white/[0.06] dark:bg-white/[0.02]">
+        <button
+          type="button"
+          disabled={loading || aiBusy}
+          onClick={onClose}
+          className="fb-focus h-9 rounded-full bg-black/[0.05] px-4 text-[13px] font-medium text-[var(--fb-text)] transition-colors hover:bg-black/[0.09] active:scale-[0.97] disabled:opacity-40 dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={!preview || loading || aiBusy || validCount === 0}
+          onClick={() => void commit()}
+          className="fb-ios-cta fb-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <span>
+            {loading
+              ? 'Importing...'
+              : preview
+                ? `Import ${validCount} Valid Rows${
+                    allSheets && preview.sheetNames.length > 1
+                      ? ` (${preview.sheetNames.length} tabs)`
+                      : ''
+                  }`
+                : 'Import Rows'}
+          </span>
+        </button>
       </div>
-    </div>
+    </SheetFrame>
   );
 }

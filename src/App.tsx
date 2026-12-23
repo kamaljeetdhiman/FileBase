@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import type React from 'react';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
+import { runThemeTransition } from './utils/themeTransition';
 import type {
   ActiveTab,
   DatePreset,
@@ -13,11 +17,13 @@ import {
   buildMonthlySummary,
   extractUniqueSorted,
   formatCurrency,
+  formatDisplayDate,
   getPresetDateRange,
   makeVisitGroupKey,
   roundMoney,
 } from './utils/format';
-import { HeaderBar } from './components/HeaderBar';
+import { Sidebar } from './components/Sidebar';
+import { MobileBottomTabs, MobileDrawer, MobileTopBar } from './components/MobileNav';
 import { AddEntryModal } from './components/AddEntryModal';
 import { FilterBar } from './components/FilterBar';
 import { LedgerTable } from './components/LedgerTable';
@@ -28,8 +34,15 @@ import { CustomerProfileModal } from './components/CustomerProfileModal';
 import { ImportModal } from './components/ImportModal';
 import { BulkDeleteModal, type BulkDeleteMode } from './components/BulkDeleteModal';
 import { SettingsModal } from './components/SettingsModal';
-import { OnboardingModal } from './components/OnboardingModal';
+import { SpotlightSearchModal } from './components/SpotlightSearchModal';
+import { AuthScreen, type AuthRoute } from './components/auth/AuthScreen';
 import { ToastHost, type ToastItem } from './components/ToastHost';
+
+function parseAuthHash(): AuthRoute {
+  const hash = (window.location.hash || '').toLowerCase();
+  if (hash === '#/signup') return '/signup';
+  return '/login';
+}
 
 const EMPTY_LEDGER: LedgerSnapshot = {
   sheetId: null,
@@ -53,7 +66,13 @@ const INITIAL_SYNC: SyncStatus = {
   sheetTabName: null,
 };
 
-export default function App() {
+export interface AppProps {
+  webRoute?: '/app' | '/login' | '/signup';
+  onWebNavigate?: (to: '/' | '/privacy' | '/app' | '/login' | '/signup') => void;
+}
+
+export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
+  const isWeb = Boolean(onWebNavigate);
   const [loading, setLoading] = useState(true);
   const [fatalError, setFatalError] = useState<string | null>(null);
   const [appState, setAppState] = useState<PublicAppState | null>(null);
@@ -62,6 +81,8 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('ledger');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [searchCollapsedDates, setSearchCollapsedDates] = useState<Set<string>>(() => new Set());
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
@@ -80,7 +101,14 @@ export default function App() {
     customerName?: string | null;
   } | null>(null);
   const [editingCustomerName, setEditingCustomerName] = useState<string | null>(null);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authRoute, setAuthRoute] = useState<AuthRoute>(() =>
+    webRoute === '/signup' ? '/signup' : webRoute === '/login' ? '/login' : parseAuthHash(),
+  );
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showSpotlight, setShowSpotlight] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -187,7 +215,10 @@ export default function App() {
       if (!mod) return;
       const key = e.key.toLowerCase();
 
-      if (key === 'n') {
+      if (key === 'k') {
+        e.preventDefault();
+        setShowSpotlight((prev) => !prev);
+      } else if (key === 'n') {
         e.preventDefault();
         setShowImport(false);
         setShowSettings(false);
@@ -226,11 +257,112 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleSyncNow]);
 
-  const handleToggleTheme = async () => {
+  const handleToggleTheme = async (e?: React.MouseEvent<HTMLElement>) => {
     if (!window.filebase || !appState) return;
     const nextTheme = appState.settings.theme === 'light' ? 'dark' : 'light';
+    runThemeTransition(() => {
+      flushSync(() => {
+        document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+        setAppState((prev) =>
+          prev ? { ...prev, settings: { ...prev.settings, theme: nextTheme } } : prev,
+        );
+      });
+    }, e);
     const next = await window.filebase.updateSettings({ theme: nextTheme });
     setAppState(next);
+  };
+
+  const navigateAuthRoute = useCallback(
+    (next: AuthRoute) => {
+      setAuthRoute(next);
+      if (onWebNavigate) {
+        onWebNavigate(next);
+        return;
+      }
+      const targetHash = `#${next}`;
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      }
+    },
+    [onWebNavigate],
+  );
+
+  // Sync authRoute with web History API prop when running as web companion
+  useEffect(() => {
+    if (webRoute === '/signup' || webRoute === '/login') {
+      setAuthRoute(webRoute);
+    }
+  }, [webRoute]);
+
+  // Keep authRoute synchronized with Electron hash navigation
+  useEffect(() => {
+    if (isWeb) return;
+    const onHashChange = () => {
+      const hash = (window.location.hash || '').toLowerCase();
+      if (hash === '#/signup' || hash === '#/login') {
+        setAuthRoute(hash.slice(1) as AuthRoute);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [isWeb]);
+
+  const isAuthenticated = Boolean(appState?.auth.isAuthenticated);
+
+  // Route protection middleware (History API on web, hash routing in Electron)
+  useEffect(() => {
+    if (loading || fatalError || !appState) return;
+    const needsSheetChoice = appState.auth.isAuthenticated && !appState.settings.sheetId;
+
+    if (isWeb && onWebNavigate) {
+      const isAuthPath = webRoute === '/login' || webRoute === '/signup';
+      if (!isAuthenticated && !offlineMode) {
+        if (!isAuthPath) {
+          onWebNavigate('/login');
+          setAuthRoute('/login');
+        }
+        return;
+      }
+      if ((isAuthenticated || offlineMode) && !showAuthModal && !needsSheetChoice) {
+        if (webRoute !== '/app') {
+          onWebNavigate('/app');
+        }
+      }
+      return;
+    }
+
+    const hash = (window.location.hash || '').toLowerCase();
+    const isAuthHash = hash === '#/login' || hash === '#/signup';
+
+    if (!isAuthenticated && !offlineMode) {
+      if (!isAuthHash) {
+        window.location.hash = '#/login';
+        setAuthRoute('/login');
+      }
+      return;
+    }
+
+    if ((isAuthenticated || offlineMode) && !showAuthModal && !needsSheetChoice) {
+      if (hash !== '#/dashboard') {
+        window.location.hash = '#/dashboard';
+      }
+    }
+  }, [loading, fatalError, appState, isAuthenticated, offlineMode, showAuthModal, isWeb, webRoute, onWebNavigate]);
+
+  const handleSignOut = async () => {
+    if (window.filebase && appState?.auth.isAuthenticated) {
+      try {
+        const next = await window.filebase.signOutGoogle();
+        setAppState(next);
+      } catch (err) {
+        notify('error', err instanceof Error ? err.message : 'Could not log out.');
+      }
+    }
+    setOfflineMode(false);
+    setShowSettings(false);
+    setShowAuthModal(true);
+    navigateAuthRoute('/login');
+    notify('info', 'Logged out of Google account. Your local cache is still safe.');
   };
 
   const handleOpenSheet = async () => {
@@ -374,41 +506,95 @@ export default function App() {
     return sorted[0]?.customer_name || null;
   }, [ledger.records]);
 
-  // Filtered & sorted ledger view (newest date first)
-  const filteredRecords = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  // Pre-sort & pre-index records once when data/profiles change so typing in search is instantaneous (zero Date/Intl work per keystroke).
+  const searchIndex = useMemo(() => {
+    const sorted = [...ledger.records].sort(
+      (a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at),
+    );
+    const weekdayCache = new Map<string, string>();
+    const displayDateCache = new Map<string, string>();
+
+    return sorted.map((r) => {
+      const date = r.date || 'Unknown';
+      let displayDate = displayDateCache.get(date);
+      if (displayDate === undefined) {
+        displayDate = formatDisplayDate(date).toLowerCase();
+        displayDateCache.set(date, displayDate);
+      }
+      let weekday = weekdayCache.get(date);
+      if (weekday === undefined) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          const [y, m, d] = date.split('-').map(Number);
+          weekday = new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short' }).toLowerCase();
+        } else {
+          weekday = '';
+        }
+        weekdayCache.set(date, weekday);
+      }
+      const custLower = (r.customer_name || '').trim().toLowerCase();
+      const prof = ledger.customerProfiles?.[custLower];
+      const addrLower = (prof?.address || '').toLowerCase();
+      const refLower = (prof?.referencePerson || '').toLowerCase();
+      const itemLower = (r.item_name || '').toLowerCase();
+      const notesLower = (r.notes || '').toLowerCase();
+      return {
+        record: r,
+        custLower,
+        personHay: `${custLower} ${addrLower} ${refLower}`,
+        hay: `${date} ${displayDate} ${weekday} ${custLower} ${addrLower} ${refLower} ${itemLower} ${notesLower}`,
+      };
+    });
+  }, [ledger.records, ledger.customerProfiles]);
+
+  // Reset per-search manual date collapse overrides whenever the query changes or clears
+  useEffect(() => {
+    setSearchCollapsedDates((prev) => (prev.size > 0 ? new Set() : prev));
+  }, [deferredSearchQuery]);
+
+  // Filtered ledger view (uses pre-sorted searchIndex + deferred query for 0ms input latency)
+  const { filteredRecords, autoExpandedSearchDates } = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLowerCase();
     const presetRange = getPresetDateRange(datePreset);
     const start = datePreset === 'custom' ? customStart : presetRange?.start || '';
     const end = datePreset === 'custom' ? customEnd : presetRange?.end || '';
     const selectedCustomer = customerFilter.trim().toLowerCase();
+    const shouldAutoExpandDates = q.length >= 2 && viewMode === 'grouped';
 
-    return ledger.records
-      .filter((r) => {
-        if (selectedCustomer && r.customer_name.trim().toLowerCase() !== selectedCustomer) {
-          return false;
-        }
-        if (start && r.date < start) return false;
-        if (end && r.date > end) return false;
-        if (q) {
-          const prof = ledger.customerProfiles?.[(r.customer_name || '').trim().toLowerCase()];
-          const addr = prof?.address || '';
-          const refP = prof?.referencePerson || '';
-          const hay = `${r.customer_name} ${addr} ${refP} ${r.item_name} ${r.notes}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort(
-        (a, b) =>
-          b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at),
-      );
-  }, [ledger.records, ledger.customerProfiles, searchQuery, datePreset, customStart, customEnd, customerFilter]);
+    const records: typeof ledger.records = [];
+    const autoDates = new Set<string>();
+
+    for (let i = 0; i < searchIndex.length; i += 1) {
+      const entry = searchIndex[i];
+      const r = entry.record;
+      if (selectedCustomer && entry.custLower !== selectedCustomer) continue;
+      if (start && r.date < start) continue;
+      if (end && r.date > end) continue;
+      if (q && !entry.hay.includes(q)) continue;
+      records.push(r);
+      if (shouldAutoExpandDates && entry.personHay.includes(q)) {
+        autoDates.add(r.date || 'Unknown');
+      }
+    }
+
+    return { filteredRecords: records, autoExpandedSearchDates: autoDates };
+  }, [searchIndex, deferredSearchQuery, datePreset, customStart, customEnd, customerFilter, viewMode]);
 
   const filteredDateKeys = useMemo(() => {
     const keys = new Set<string>();
     for (const r of filteredRecords) keys.add(r.date || 'Unknown');
     return Array.from(keys);
   }, [filteredRecords]);
+
+  // Derived expanded dates: NEVER mutates user's expandedDates during search,
+  // so clearing the search bar instantly collapses search-opened dropdowns back to normal.
+  const effectiveExpandedDates = useMemo(() => {
+    if (autoExpandedSearchDates.size === 0) return expandedDates;
+    const next = new Set(expandedDates);
+    for (const d of autoExpandedSearchDates) {
+      if (!searchCollapsedDates.has(d)) next.add(d);
+    }
+    return next;
+  }, [expandedDates, autoExpandedSearchDates, searchCollapsedDates]);
 
   const filteredGroupKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -427,9 +613,26 @@ export default function App() {
   const allGroupsExpanded =
     viewMode === 'customer'
       ? filteredCustomerKeys.length > 0 && filteredCustomerKeys.every((k) => expandedGroups.has(k))
-      : filteredDateKeys.length > 0 && filteredDateKeys.every((d) => expandedDates.has(d));
+      : filteredDateKeys.length > 0 && filteredDateKeys.every((d) => effectiveExpandedDates.has(d));
 
   const handleToggleDate = (date: string) => {
+    if (autoExpandedSearchDates.has(date)) {
+      const isCurrentlyOpen = effectiveExpandedDates.has(date);
+      setSearchCollapsedDates((prev) => {
+        const next = new Set(prev);
+        if (isCurrentlyOpen) next.add(date);
+        else next.delete(date);
+        return next;
+      });
+      if (!isCurrentlyOpen) return;
+      setExpandedDates((prev) => {
+        if (!prev.has(date)) return prev;
+        const next = new Set(prev);
+        next.delete(date);
+        return next;
+      });
+      return;
+    }
     setExpandedDates((prev) => {
       const next = new Set(prev);
       if (next.has(date)) next.delete(date);
@@ -448,22 +651,24 @@ export default function App() {
   };
 
   const handleToggleExpandAllGroups = () => {
-    if (viewMode === 'customer') {
-      const allOpen = filteredCustomerKeys.every((k) => expandedGroups.has(k));
-      setExpandedGroups(allOpen ? new Set() : new Set(filteredCustomerKeys));
-    } else if (viewMode === 'date') {
-      const allOpen = filteredDateKeys.every((d) => expandedDates.has(d));
-      setExpandedDates(allOpen ? new Set() : new Set(filteredDateKeys));
-    } else {
-      const allOpen = filteredDateKeys.every((d) => expandedDates.has(d));
-      if (allOpen) {
-        setExpandedDates(new Set());
-        setExpandedGroups(new Set());
+    startTransition(() => {
+      if (viewMode === 'customer') {
+        const allOpen = filteredCustomerKeys.every((k) => expandedGroups.has(k));
+        setExpandedGroups(allOpen ? new Set() : new Set(filteredCustomerKeys));
+      } else if (viewMode === 'date') {
+        const allOpen = filteredDateKeys.every((d) => expandedDates.has(d));
+        setExpandedDates(allOpen ? new Set() : new Set(filteredDateKeys));
       } else {
-        setExpandedDates(new Set(filteredDateKeys));
-        setExpandedGroups(new Set(filteredGroupKeys));
+        const allOpen = filteredDateKeys.every((d) => expandedDates.has(d));
+        if (allOpen) {
+          setExpandedDates(new Set());
+          setExpandedGroups(new Set());
+        } else {
+          setExpandedDates(new Set(filteredDateKeys));
+          setExpandedGroups(new Set(filteredGroupKeys));
+        }
       }
-    }
+    });
   };
 
   const handleJumpToTransaction = useCallback((customerName: string, date: string) => {
@@ -526,7 +731,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center bg-[var(--fb-canvas)] text-[14px] font-medium text-[var(--fb-text-secondary)]">
+      <div className="flex h-[100dvh] items-center justify-center bg-[var(--fb-canvas)] text-[14px] font-medium text-[var(--fb-text-secondary)]">
         Loading FileBase…
       </div>
     );
@@ -534,7 +739,7 @@ export default function App() {
 
   if (fatalError || !appState) {
     return (
-      <div className="flex h-full items-center justify-center bg-[var(--fb-canvas)] p-6">
+      <div className="flex h-[100dvh] items-center justify-center bg-[var(--fb-canvas)] p-6">
         <div className="max-w-md rounded-xl border border-[var(--fb-danger-border)] bg-[var(--fb-surface)] p-6 text-center shadow-[var(--fb-shadow-md)]">
           <h1 className="text-[17px] font-bold text-[var(--fb-danger)]">Unable to start FileBase</h1>
           <p className="mt-2 text-[13.5px] text-[var(--fb-text-secondary)]">{fatalError}</p>
@@ -543,28 +748,82 @@ export default function App() {
     );
   }
 
-  const showOnboarding =
-    !appState.settings.onboardingDismissed &&
-    !appState.settings.sheetId &&
-    !showSettings;
+  // Consumer-ready Google-only auth gate: signed-out users see Sign In / Sign Up with Google,
+  // and logging out drops cleanly back to /login (unless they explicitly chose offline mode).
+  const showAuthScreen = showAuthModal || (!isAuthenticated && !offlineMode);
+
+  if (showAuthScreen) {
+    return (
+      <>
+        <AuthScreen
+          route={authRoute}
+          onNavigate={navigateAuthRoute}
+          appState={appState}
+          theme={theme}
+          onToggleTheme={(e) => void handleToggleTheme(e)}
+          onGoHome={isWeb && onWebNavigate ? () => onWebNavigate('/') : undefined}
+          onStateChange={setAppState}
+          onLedgerRefresh={handleLedgerRefresh}
+          onNotify={notify}
+          onComplete={() => {
+            setShowAuthModal(false);
+            setOfflineMode(false);
+            if (onWebNavigate) {
+              onWebNavigate('/app');
+            } else {
+              window.location.hash = '#/dashboard';
+            }
+          }}
+          onContinueOffline={() => {
+            setShowAuthModal(false);
+            setOfflineMode(true);
+            if (onWebNavigate) {
+              onWebNavigate('/app');
+            } else {
+              window.location.hash = '#/dashboard';
+            }
+            if (!window.filebase) return;
+            void window.filebase.updateSettings({ onboardingDismissed: true }).then(setAppState);
+          }}
+        />
+        <ToastHost toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
 
   return (
-    <div className="fb-ambient-bg flex h-full flex-col text-[var(--fb-text)]">
-      <HeaderBar
+    <MotionConfig reducedMotion="user">
+    <div className="fb-ambient-bg flex h-[100dvh] flex-col overflow-hidden text-[var(--fb-text)] lg:flex-row">
+      <MobileTopBar
+        drawerOpen={mobileDrawerOpen}
+        onDrawerOpenChange={setMobileDrawerOpen}
+        onOpenSpotlight={() => setShowSpotlight(true)}
+        onOpenAddEntry={() => setShowAddEntry(true)}
+        onGoHome={isWeb && onWebNavigate ? () => onWebNavigate('/') : undefined}
+      />
+
+      <Sidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
         ledgerCount={ledger.records.length}
         monthCount={monthlySummaries.length}
         customerCount={customerSummaries.length}
-        sheetTitle={appState.settings.sheetTitle}
         hasSheet={Boolean(appState.settings.sheetId)}
+        hasRecords={ledger.records.length > 0}
         syncStatus={syncStatus}
         theme={theme}
-        onToggleTheme={() => void handleToggleTheme()}
+        onToggleTheme={(e) => void handleToggleTheme(e)}
         onSyncNow={() => void handleSyncNow()}
         onOpenSheet={() => void handleOpenSheet()}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenAddEntry={() => setShowAddEntry(true)}
+        onOpenImport={() => setShowImport(true)}
+        onOpenBulkDelete={() => setBulkDeleteTarget({ mode: 'month' })}
+        onOpenSpotlight={() => setShowSpotlight(true)}
+        onGoHome={isWeb && onWebNavigate ? () => onWebNavigate('/') : undefined}
       />
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
 
       {activeTab === 'ledger' ? (
         <main key="tab-ledger" className="animate-fb-in flex min-h-0 flex-1 flex-col">
@@ -607,10 +866,6 @@ export default function App() {
             allGroupsExpanded={allGroupsExpanded}
             onToggleExpandAllGroups={handleToggleExpandAllGroups}
             dateGroupCount={viewMode === 'customer' ? filteredCustomerKeys.length : filteredDateKeys.length}
-            onOpenAddEntry={() => setShowAddEntry(true)}
-            onOpenImport={() => setShowImport(true)}
-            onOpenBulkDelete={() => setBulkDeleteTarget({ mode: 'month' })}
-            hasRecords={ledger.records.length > 0}
           />
 
           <LedgerTable
@@ -620,9 +875,10 @@ export default function App() {
             pendingIds={pendingIds}
             failedIds={failedIds}
             currency={currency}
+            searchQuery={deferredSearchQuery}
             hasActiveFilters={hasActiveFilters}
             viewMode={viewMode}
-            expandedDates={expandedDates}
+            expandedDates={effectiveExpandedDates}
             expandedGroups={expandedGroups}
             highlightedGroupKey={highlightedGroupKey}
             onToggleDate={handleToggleDate}
@@ -685,9 +941,49 @@ export default function App() {
           />
         </main>
       )}
+      </div>
+
+      <AnimatePresence>
+      {showSpotlight && (
+        <SpotlightSearchModal
+          key="modal-spotlight"
+          records={ledger.records}
+          customers={customerSummaries}
+          customerProfiles={ledger.customerProfiles || {}}
+          months={monthlySummaries}
+          currency={currency}
+          theme={theme}
+          onClose={() => setShowSpotlight(false)}
+          onSelectCustomer={(customerName) => {
+            setCustomerFilter(customerName);
+            setDatePreset('all');
+            setCustomStart('');
+            setCustomEnd('');
+            setActiveMonthLabel(null);
+            setSearchQuery('');
+            setActiveTab('ledger');
+          }}
+          onJumpToTransaction={handleJumpToTransaction}
+          onSelectMonth={(month) => {
+            setDatePreset('custom');
+            setCustomStart(month.startDate);
+            setCustomEnd(month.endDate);
+            setActiveMonthLabel(month.label);
+            setCustomerFilter('');
+            setSearchQuery('');
+            setActiveTab('ledger');
+          }}
+          onOpenAddEntry={() => setShowAddEntry(true)}
+          onOpenImport={() => setShowImport(true)}
+          onSyncNow={() => void handleSyncNow()}
+          onToggleTheme={() => void handleToggleTheme()}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+      )}
 
       {showAddEntry && (
         <AddEntryModal
+          key="modal-add-entry"
           currency={currency}
           customerSuggestions={customerSuggestions}
           customerProfiles={ledger.customerProfiles || {}}
@@ -701,6 +997,7 @@ export default function App() {
 
       {showImport && (
         <ImportModal
+          key="modal-import"
           currency={currency}
           hasGeminiApiKey={appState.auth.hasGeminiApiKey}
           onClose={() => setShowImport(false)}
@@ -715,6 +1012,7 @@ export default function App() {
 
       {bulkDeleteTarget && (
         <BulkDeleteModal
+          key="modal-bulk-delete"
           records={ledger.records}
           months={monthlySummaries}
           customers={customerSummaries}
@@ -738,6 +1036,7 @@ export default function App() {
 
       {editingCustomerName && (
         <CustomerProfileModal
+          key="modal-customer-profile"
           customerName={editingCustomerName}
           initialProfile={ledger.customerProfiles?.[editingCustomerName.trim().toLowerCase()] || null}
           currency={currency}
@@ -748,28 +1047,43 @@ export default function App() {
 
       {showSettings && (
         <SettingsModal
+          key="modal-settings"
           appState={appState}
           onStateChange={setAppState}
           onLedgerRefresh={handleLedgerRefresh}
+          onSignOut={handleSignOut}
           onNotify={notify}
           onClose={() => setShowSettings(false)}
         />
       )}
+      </AnimatePresence>
 
-      {showOnboarding && (
-        <OnboardingModal
-          appState={appState}
-          onStateChange={setAppState}
-          onLedgerRefresh={handleLedgerRefresh}
-          onNotify={notify}
-          onSkip={() => {
-            if (!window.filebase) return;
-            void window.filebase.updateSettings({ onboardingDismissed: true }).then(setAppState);
-          }}
-        />
-      )}
+      <MobileBottomTabs
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onOpenAddEntry={() => setShowAddEntry(true)}
+        onOpenMenu={() => setMobileDrawerOpen(true)}
+      />
+
+      <MobileDrawer
+        drawerOpen={mobileDrawerOpen}
+        onDrawerOpenChange={setMobileDrawerOpen}
+        hasSheet={Boolean(appState.settings.sheetId)}
+        hasRecords={ledger.records.length > 0}
+        syncStatus={syncStatus}
+        theme={theme}
+        isWeb={isWeb}
+        onToggleTheme={(e) => void handleToggleTheme(e)}
+        onSyncNow={() => void handleSyncNow()}
+        onOpenSheet={() => void handleOpenSheet()}
+        onOpenSettings={() => setShowSettings(true)}
+        onOpenImport={() => setShowImport(true)}
+        onOpenBulkDelete={() => setBulkDeleteTarget({ mode: 'month' })}
+        onWebNavigate={onWebNavigate}
+      />
 
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </MotionConfig>
   );
 }

@@ -27,6 +27,7 @@ const DEFAULT_TAB_NAME = 'Ledger';
 
 const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/drive.file',
   'openid',
   'email',
 ];

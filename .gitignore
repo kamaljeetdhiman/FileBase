@@ -3,6 +3,7 @@ node_modules/
 
 # Build & Installer outputs
 dist/
+dist-web/
 release/
 *.exe
 *.blockmap
@@ -20,6 +21,8 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.web.example
+electron/oauth.defaults.json
 client_secret*.json
 credentials*.json
 *.pem

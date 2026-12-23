@@ -15,7 +15,7 @@
 
   /* Liquid Glass surfaces & specular highlights */
   --fb-glass-bg: rgba(255, 255, 255, 0.74);
-  --fb-glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --fb-glass-bg-strong: rgba(255, 255, 255, 0.96);
   --fb-glass-card: rgba(255, 255, 255, 0.78);
   --fb-glass-pill: rgba(255, 255, 255, 0.62);
   --fb-glass-border: rgba(255, 255, 255, 0.78);
@@ -81,7 +81,7 @@
 
   /* Liquid Glass surfaces & specular edge highlights (Dark) */
   --fb-glass-bg: rgba(27, 33, 35, 0.68);
-  --fb-glass-bg-strong: rgba(29, 36, 38, 0.84);
+  --fb-glass-bg-strong: rgba(25, 31, 33, 0.96);
   --fb-glass-card: rgba(31, 38, 40, 0.72);
   --fb-glass-pill: rgba(255, 255, 255, 0.055);
   --fb-glass-border: rgba(255, 255, 255, 0.10);
@@ -131,18 +131,19 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
     margin: 0;
     padding: 0;
   }
 
   body {
-    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
     background-color: var(--fb-canvas);
     color: var(--fb-text);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    overflow: hidden;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
   }
 
   button,
@@ -182,19 +183,19 @@
   box-shadow: inset 0 1px 0 var(--fb-glass-border);
 }
 
+/* Quiet frosted-glass card: calm surface/border shift instead of bouncy lift */
 .fb-glass-card {
   background: var(--fb-glass-card);
   backdrop-filter: blur(14px) saturate(145%);
   -webkit-backdrop-filter: blur(14px) saturate(145%);
   box-shadow: var(--fb-glass-highlight), var(--fb-shadow-sm);
   transition:
-    transform 220ms var(--fb-ease-spring),
-    box-shadow 220ms var(--fb-ease-spring),
-    border-color 220ms var(--fb-ease-spring);
+    background-color 180ms var(--fb-ease-spring),
+    border-color 180ms var(--fb-ease-spring),
+    box-shadow 180ms var(--fb-ease-spring);
 }
 
 .fb-glass-card:hover {
-  transform: translateY(-2px);
   box-shadow: var(--fb-glass-highlight), var(--fb-shadow-md);
 }
 
@@ -220,46 +221,192 @@
   box-shadow: var(--fb-glass-highlight);
 }
 
-/* Tactile liquid button micro-interactions */
-.fb-btn {
+/* Round Liquid Glass active navigation pill */
+.fb-glass-nav-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(240, 248, 244, 0.72) 100%
+  );
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(30, 111, 68, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(30, 111, 68, 0.08),
+    0 4px 14px rgba(17, 34, 26, 0.07),
+    0 1px 2px rgba(17, 34, 26, 0.04);
+}
+
+.dark .fb-glass-nav-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(50, 173, 105, 0.12) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.30),
+    0 1px 2px rgba(0, 0, 0, 0.20);
+}
+
+/* iOS-inspired recessed frosted pill search field */
+.fb-ios-search-field {
+  background: rgba(118, 128, 124, 0.12);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(24, 42, 34, 0.06);
+  box-shadow: inset 0 1px 2px rgba(17, 34, 26, 0.05);
   transition:
-    transform 160ms var(--fb-ease-spring),
     background-color 180ms ease,
     border-color 180ms ease,
-    color 180ms ease,
-    box-shadow 200ms var(--fb-ease-spring);
+    box-shadow 180ms ease;
+}
+
+.fb-ios-search-field:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--fb-accent-border);
+  box-shadow:
+    0 0 0 3px var(--fb-accent-soft),
+    0 2px 8px rgba(17, 34, 26, 0.06);
+}
+
+.dark .fb-ios-search-field {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.dark .fb-ios-search-field:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.11);
+  border-color: var(--fb-accent-border);
+  box-shadow:
+    0 0 0 3px var(--fb-accent-soft),
+    0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+/* macOS Sonoma / iOS inset sidebar surface */
+.fb-sidebar-surface {
+  background: rgba(244, 246, 245, 0.88);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+.dark .fb-sidebar-surface {
+  background: rgba(22, 22, 24, 0.94);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+/* Refined iOS system green primary CTA */
+.fb-ios-cta {
+  background: linear-gradient(180deg, #34c772 0%, #24a45a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 2px 10px rgba(36, 164, 90, 0.22);
+  transition:
+    transform 140ms var(--fb-ease-spring),
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.fb-ios-cta:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(36, 164, 90, 0.28);
+}
+
+.fb-ios-cta:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.dark .fb-ios-cta {
+  background: linear-gradient(180deg, #32bd6c 0%, #239653 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 12px rgba(0, 0, 0, 0.32);
+}
+
+/* iOS dark-mode translucent glass popover / dropdown surface */
+.fb-ios-popover {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-radius: 14px;
+  border: 1px solid rgba(24, 42, 34, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 44px rgba(17, 34, 26, 0.14),
+    0 4px 12px rgba(17, 34, 26, 0.06);
+}
+
+.dark .fb-ios-popover {
+  background: rgba(28, 28, 30, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 22px 54px rgba(0, 0, 0, 0.54),
+    0 6px 18px rgba(0, 0, 0, 0.34);
+}
+
+/* Tactile button micro-interactions (named properties only) */
+.fb-btn {
+  transition:
+    transform 140ms var(--fb-ease-spring),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .fb-btn:active:not(:disabled) {
-  transform: scale(0.965);
+  transform: scale(0.985);
 }
 
 .fb-btn-primary {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 100%),
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 100%),
     var(--fb-accent);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 2px 8px rgba(30, 111, 68, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 3px rgba(17, 34, 26, 0.16);
   transition:
-    transform 180ms var(--fb-ease-spring),
-    background-color 180ms ease,
-    box-shadow 220ms var(--fb-ease-spring),
-    filter 180ms ease;
+    transform 140ms var(--fb-ease-spring),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .fb-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 100%),
+    var(--fb-accent-hover);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 6px 18px rgba(30, 111, 68, 0.28);
-  transform: translateY(-0.5px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 12px rgba(17, 34, 26, 0.18);
 }
 
 .fb-btn-primary:active:not(:disabled) {
-  transform: scale(0.965) translateY(0);
-  filter: brightness(0.98);
+  transform: scale(0.985);
+}
+
+/* Signature small monospaced keycap */
+.fb-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--fb-border);
+  background: var(--fb-surface-muted);
+  padding: 1px 5px;
+  font-family: 'Cascadia Mono', 'SFMono-Regular', ui-monospace, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--fb-text-muted);
 }
 
 .tabular-nums {
@@ -310,53 +457,131 @@
     box-shadow 180ms var(--fb-ease-spring);
 }
 
-/* Smooth Liquid Spring Animations */
+/* Smooth GPU-composited Liquid Spring Animations (transform + opacity only) */
 @keyframes fb-fade-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.996);
-    filter: blur(2px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
+    transform: translateY(0);
   }
 }
 
 @keyframes fb-backdrop-in {
   from {
     opacity: 0;
-    backdrop-filter: blur(0px);
   }
   to {
     opacity: 1;
-    backdrop-filter: blur(10px);
   }
 }
 
 @keyframes fb-modal-in {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.955);
-    filter: blur(4px);
+    transform: translateY(12px) scale(0.98);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
 @keyframes fb-row-reveal {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-4px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+@keyframes fb-auth-switch {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fb-sync-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fb-sync-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fb-sync-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.fb-sync-spin {
+  transform-origin: center;
+  animation: fb-sync-spin 1s linear infinite;
+}
+
+.fb-sync-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: fb-sync-check-draw 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fb-sync-shake {
+  animation: fb-sync-shake 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fb-thead-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.animate-fb-thead {
+  animation: fb-thead-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fb-auth-switch {
+  animation: fb-auth-switch 220ms var(--fb-ease-spring) both;
 }
 
 @keyframes fb-toast-in {
@@ -396,7 +621,10 @@
 }
 
 .animate-fb-backdrop {
-  animation: fb-backdrop-in 220ms ease-out both;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  background-color: rgba(10, 14, 15, 0.48);
+  animation: fb-backdrop-in 180ms ease-out both;
 }
 
 .animate-fb-modal {
@@ -420,6 +648,29 @@
   animation: fb-highlight-pulse 900ms ease-in-out 2;
 }
 
+/* Disable per-element CSS transitions while capturing the View Transition snapshot */
+html.fb-theme-transitioning,
+html.fb-theme-transitioning *,
+html.fb-theme-transitioning *::before,
+html.fb-theme-transitioning *::after {
+  transition: none !important;
+}
+
+/* Smooth iOS-inspired View Transitions iris reveal for Dark <-> Light mode */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fb-in,
   .animate-fb-backdrop,
@@ -428,8 +679,15 @@
   .animate-fb-toast,
   .animate-fb-bar,
   .animate-fb-highlight,
-  .animate-spin {
+  .animate-spin,
+  .fb-sync-spin,
+  .fb-sync-shake {
     animation: none !important;
+  }
+
+  .fb-sync-check-path {
+    animation: none !important;
+    stroke-dashoffset: 0;
   }
 
   .fb-glass-card:hover,

@@ -14,6 +14,7 @@ function createEmptyCache(sheetId = null) {
     version: CACHE_VERSION,
     sheetId,
     records: [],
+    baseRecords: [],
     customerProfiles: {},
     headerHints: { locations: [], references: [] },
     pendingQueue: [],
@@ -129,13 +130,24 @@ class CacheStore {
               ? Array.from(new Set(rawHints.references.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean)))
               : [],
           };
+          const loadedRecords = Array.isArray(parsed.records) ? parsed.records : [];
+          const loadedQueue = Array.isArray(parsed.pendingQueue) ? parsed.pendingQueue : [];
+          // If upgrading from an older cache.json without baseRecords:
+          // - if queue is empty, current records match last synced state safely
+          // - if queue has pending ops, keep null so next sync runs safe union merge
+          const loadedBase = Array.isArray(parsed.baseRecords)
+            ? parsed.baseRecords
+            : loadedQueue.length === 0
+              ? loadedRecords.slice()
+              : null;
           return {
             version: CACHE_VERSION,
             sheetId: parsed.sheetId || null,
-            records: Array.isArray(parsed.records) ? parsed.records : [],
+            records: loadedRecords,
+            baseRecords: loadedBase,
             customerProfiles: cleanedProfiles,
             headerHints,
-            pendingQueue: Array.isArray(parsed.pendingQueue) ? parsed.pendingQueue : [],
+            pendingQueue: loadedQueue,
             lastSyncedAt: parsed.lastSyncedAt || null,
             lastError: parsed.lastError || null,
           };
@@ -363,6 +375,7 @@ class CacheStore {
       this.data.sheetId = sheetId;
       if (clearRecords) {
         this.data.records = [];
+        this.data.baseRecords = [];
         this.data.pendingQueue = [];
         this.data.lastSyncedAt = null;
         this.data.lastError = null;
@@ -628,15 +641,42 @@ class CacheStore {
     this._persist();
   }
 
+  getBaseRecords() {
+    return Array.isArray(this.data.baseRecords) ? this.data.baseRecords.slice() : null;
+  }
+
+  commitSyncComplete({ mergedRecords, baseRecords, processedOpIds = [], sheetId = null }) {
+    if (sheetId) this.data.sheetId = sheetId;
+    this.data.records = Array.isArray(mergedRecords)
+      ? mergedRecords.map((r) => normalizeRecord(r, r.id))
+      : this.data.records;
+    const baseSource = Array.isArray(baseRecords) ? baseRecords : this.data.records;
+    this.data.baseRecords = baseSource.map((r) => normalizeRecord(r, r.id));
+
+    if (processedOpIds.length > 0) {
+      const done = new Set(processedOpIds);
+      this.data.pendingQueue = this.data.pendingQueue.filter((op) => !done.has(op.opId));
+    } else {
+      this.data.pendingQueue = [];
+    }
+
+    this.data.lastSyncedAt = new Date().toISOString();
+    this.data.lastError = null;
+    this._persist();
+  }
+
   replaceRecordsFromRemote(remoteRecords, sheetId) {
     this.data.sheetId = sheetId || this.data.sheetId;
-    this.data.records = remoteRecords.map((r) => normalizeRecord(r, r.id));
+    const normalized = remoteRecords.map((r) => normalizeRecord(r, r.id));
+    this.data.records = normalized;
+    this.data.baseRecords = normalized.slice();
     this.data.lastSyncedAt = new Date().toISOString();
     this.data.lastError = null;
     this._persist();
   }
 
   markSynced() {
+    this.data.baseRecords = this.data.records.map((r) => normalizeRecord(r, r.id));
     this.data.lastSyncedAt = new Date().toISOString();
     this.data.lastError = null;
     this._persist();

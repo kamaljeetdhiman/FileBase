@@ -5,7 +5,7 @@ const path = require('node:path');
 const { app, BrowserWindow, ipcMain, safeStorage, shell, dialog, net } = require('electron');
 const { SecureStore } = require('./services/secureStore.cjs');
 const { CacheStore } = require('./services/cacheStore.cjs');
-const { GoogleAuthService } = require('./services/googleAuth.cjs');
+const { GoogleAuthService, loadBundledOAuthDefaults } = require('./services/googleAuth.cjs');
 const { SheetsService } = require('./services/sheetsService.cjs');
 const { SyncEngine } = require('./services/syncEngine.cjs');
 const { extractSheetTable, buildMappedRecords } = require('./services/excelImporter.cjs');
@@ -198,17 +198,47 @@ function registerIpcHandlers() {
     return pub;
   });
 
-  ipcMain.handle('auth:signIn', async () => {
-    const pub = await authService.signIn();
+  ipcMain.handle('auth:signIn', async (_event, options) => {
+    const opts = options && typeof options === 'object' ? options : {};
+    const mode = opts.mode === 'signup' ? 'signup' : 'signin';
+    const allowDriveEdit = opts.allowDriveEdit !== false;
+    const autoCreateSheet = Boolean(opts.autoCreateSheet);
+
+    let pub = await authService.signIn({ mode, allowDriveEdit });
+    let createdSheet = null;
+
+    // On Sign Up with Drive permission checked, automatically create a formatted Google Sheet in the user's Drive
+    if (autoCreateSheet && allowDriveEdit && !pub.settings.sheetId) {
+      try {
+        const created = await sheetsService.createLedgerSheet(opts.sheetTitle || 'Business Ledger');
+        secureStore.saveSettings({
+          sheetId: created.sheetId,
+          sheetTitle: created.sheetTitle,
+          sheetTabName: created.sheetTabName,
+          numericSheetId: created.numericSheetId,
+          onboardingDismissed: true,
+        });
+        cacheStore.setSheetId(created.sheetId, { clearRecords: false });
+        cacheStore.markSynced();
+        createdSheet = created;
+        pub = await secureStore.getPublicState();
+      } catch (err) {
+        console.error('[FileBase] Auto-create sheet during sign-up failed:', err);
+      }
+    }
+
     sendToRenderer('auth:stateChanged', pub);
+    if (createdSheet) {
+      sendToRenderer('ledger:updated', cacheStore.getSnapshot());
+    }
     // Reset any prior auth_required error & trigger sync if a sheet is already connected
     syncEngine.lastError = null;
     syncEngine.state = 'idle';
     await syncEngine._emitStatus();
-    if (pub.settings.sheetId) {
+    if (pub.settings.sheetId && !createdSheet) {
       syncEngine.syncNow({ pullAfterFlush: cacheStore.getPendingActionCount() === 0, forceRetryErrors: true }).catch(() => {});
     }
-    return pub;
+    return { ...pub, autoCreatedSheet: Boolean(createdSheet) };
   });
 
   ipcMain.handle('auth:cancelSignIn', async () => {
@@ -704,7 +734,8 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     const userDataDir = app.getPath('userData');
-    secureStore = new SecureStore({ userDataDir, safeStorage });
+    const hasBundledOAuth = Boolean(loadBundledOAuthDefaults());
+    secureStore = new SecureStore({ userDataDir, safeStorage, hasBundledOAuth });
     cacheStore = new CacheStore({ userDataDir });
     authService = new GoogleAuthService({
       secureStore,

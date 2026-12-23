@@ -1,21 +1,21 @@
+import { motion } from 'framer-motion';
 import {
   Calendar,
   ChevronsDownUp,
   ChevronsUpDown,
-  FileSpreadsheet,
   Layers,
   List,
   MapPin,
   Pencil,
-  Plus,
   RotateCcw,
   Search,
-  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import type { CurrencyCode, CustomerProfile, DatePreset, LedgerViewMode } from '../types';
 import { formatCurrency } from '../utils/format';
+import { IOS_SPRING_SNAPPY, IOS_TAP_SCALE } from '../utils/motion';
+import { CustomerDropdown } from './CustomerDropdown';
 
 interface FilterBarProps {
   currency: CurrencyCode;
@@ -42,10 +42,6 @@ interface FilterBarProps {
   allGroupsExpanded: boolean;
   onToggleExpandAllGroups: () => void;
   dateGroupCount: number;
-  onOpenAddEntry: () => void;
-  onOpenImport: () => void;
-  onOpenBulkDelete: () => void;
-  hasRecords: boolean;
 }
 
 const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
@@ -81,35 +77,34 @@ export function FilterBar({
   allGroupsExpanded,
   onToggleExpandAllGroups,
   dateGroupCount,
-  onOpenAddEntry,
-  onOpenImport,
-  onOpenBulkDelete,
-  hasRecords,
 }: FilterBarProps) {
   return (
     <div className="fb-glass-toolbar flex shrink-0 flex-col border-b border-[var(--fb-border)]">
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Search Input */}
-        <div className="relative w-[240px]">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-2.5 sm:px-4 sm:py-2.5">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        {/* iOS-style frosted pill Search Input */}
+        <div className="relative w-full sm:w-[196px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
           <input
             ref={searchInputRef}
             type="text"
-            aria-label="Search by customer or item"
+            aria-label="Search by customer, item, or date"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search customer or item..."
-            className="fb-input h-8 w-full rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] pl-8 pr-7 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] focus:bg-[var(--fb-surface)]"
+            placeholder="Search"
+            className="fb-ios-search-field h-8.5 w-full rounded-full pl-8.5 pr-8 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
           />
           {searchQuery && (
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => onSearchChange('')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--fb-text-muted)] hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
+              onClick={() => {
+                onSearchChange('');
+                searchInputRef.current?.focus();
+              }}
+              className="fb-focus absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--fb-text-muted)]/22 text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-text-muted)]/35 hover:text-[var(--fb-text)]"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3 w-3 stroke-[2.2]" />
             </button>
           )}
         </div>
@@ -118,23 +113,32 @@ export function FilterBar({
         <div
           role="group"
           aria-label="Date range filter"
-          className="flex items-center rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] p-0.5"
+          className="fb-glass-pill flex max-w-full items-center overflow-x-auto rounded-full border border-[var(--fb-glass-outer-border)] p-0.5"
         >
           {DATE_PRESETS.map((preset) => {
             const active = datePreset === preset.id;
             return (
-              <button
+              <motion.button
                 key={preset.id}
                 type="button"
+                whileTap={IOS_TAP_SCALE}
                 onClick={() => onDatePresetChange(preset.id)}
-                className={`fb-focus rounded px-2 py-1 text-[12px] font-semibold transition-colors ${
+                className={`fb-focus relative rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors duration-150 ${
                   active
-                    ? 'bg-[var(--fb-surface)] text-[var(--fb-accent)] shadow-[var(--fb-shadow-sm)]'
+                    ? 'text-[var(--fb-accent)]'
                     : 'text-[var(--fb-text-secondary)] hover:text-[var(--fb-text)]'
                 }`}
               >
-                {preset.label}
-              </button>
+                {active && (
+                  <motion.span
+                    layoutId="date-preset-pill"
+                    transition={IOS_SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="fb-glass-nav-active pointer-events-none absolute inset-0 rounded-full"
+                  />
+                )}
+                <span className="relative z-10">{preset.label}</span>
+              </motion.button>
             );
           })}
         </div>
@@ -159,20 +163,12 @@ export function FilterBar({
           </div>
         )}
 
-        {/* Customer Filter Dropdown */}
-        <select
-          aria-label="Filter by customer"
+        {/* iOS-style frosted Customer Filter Dropdown */}
+        <CustomerDropdown
+          customers={customers}
           value={customerFilter}
-          onChange={(e) => onCustomerFilterChange(e.target.value)}
-          className="fb-input h-8 max-w-[200px] rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-2.5 text-[12.5px] font-medium text-[var(--fb-text)] focus:bg-[var(--fb-surface)]"
-        >
-          <option value="">All Customers</option>
-          {customers.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+          onChange={onCustomerFilterChange}
+        />
 
         {hasActiveFilters && (
           <button
@@ -191,7 +187,7 @@ export function FilterBar({
         <div
           role="group"
           aria-label="Row grouping"
-          className="flex items-center rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] p-0.5"
+          className="fb-glass-pill flex items-center rounded-full border border-[var(--fb-glass-outer-border)] p-0.5"
         >
           {(
             [
@@ -204,71 +200,51 @@ export function FilterBar({
             const Icon = opt.icon;
             const active = viewMode === opt.id;
             return (
-              <button
+              <motion.button
                 key={opt.id}
                 type="button"
+                whileTap={IOS_TAP_SCALE}
                 title={opt.title}
                 onClick={() => onViewModeChange(opt.id)}
-                className={`fb-focus flex h-7 items-center gap-1 rounded px-2 text-[11.5px] font-semibold transition-colors ${
+                className={`fb-focus relative flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium transition-colors duration-150 ${
                   active
-                    ? 'bg-[var(--fb-surface)] text-[var(--fb-accent)] shadow-[var(--fb-shadow-sm)]'
+                    ? 'text-[var(--fb-accent)]'
                     : 'text-[var(--fb-text-secondary)] hover:text-[var(--fb-text)]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{opt.label}</span>
-              </button>
+                {active && (
+                  <motion.span
+                    layoutId="view-mode-pill"
+                    transition={IOS_SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="fb-glass-nav-active pointer-events-none absolute inset-0 rounded-full"
+                  />
+                )}
+                <Icon className="relative z-10 h-3.5 w-3.5" />
+                <span className="relative z-10 hidden xl:inline">{opt.label}</span>
+              </motion.button>
             );
           })}
         </div>
 
         {viewMode !== 'flat' && dateGroupCount > 0 && (
-          <button
+          <motion.button
             type="button"
+            whileTap={IOS_TAP_SCALE}
             onClick={onToggleExpandAllGroups}
             title={allGroupsExpanded ? 'Collapse all date groups' : 'Expand all date groups'}
-            className="fb-focus flex h-8 items-center gap-1 rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2 text-[12px] font-semibold text-[var(--fb-text-secondary)] hover:border-[var(--fb-border-strong)] hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
+            className="fb-glass-pill fb-focus flex h-8.5 items-center gap-1.5 rounded-full border border-[var(--fb-glass-outer-border)] px-3 text-[12px] font-medium text-[var(--fb-text-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--fb-border-strong)] hover:bg-[var(--fb-surface)] hover:text-[var(--fb-text)]"
           >
             {allGroupsExpanded ? (
-              <ChevronsDownUp className="h-3.5 w-3.5" />
+              <ChevronsDownUp className="h-3.5 w-3.5 stroke-[1.75]" />
             ) : (
-              <ChevronsUpDown className="h-3.5 w-3.5" />
+              <ChevronsUpDown className="h-3.5 w-3.5 stroke-[1.75]" />
             )}
             <span className="hidden 2xl:inline">
               {allGroupsExpanded ? 'Collapse' : 'Expand'}
             </span>
-          </button>
+          </motion.button>
         )}
-
-        <button
-          type="button"
-          onClick={onOpenAddEntry}
-          title="Add a new customer entry (Ctrl+N)"
-          className="fb-btn-primary fb-focus flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-semibold text-[var(--fb-text-inverse)]"
-        >
-          <Plus className="h-4 w-4 stroke-[2.5]" />
-          <span>New Entry</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenImport}
-          className="fb-btn fb-glass-pill fb-focus flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--fb-accent-border)] px-3 text-[12.5px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)]"
-        >
-          <FileSpreadsheet className="h-3.5 w-3.5" />
-          <span>Import</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasRecords}
-          onClick={onOpenBulkDelete}
-          title="Mass delete all data, by month, or by patient"
-          className="fb-btn fb-glass-pill fb-focus flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--fb-danger-border)] px-2.5 text-[12.5px] font-semibold text-[var(--fb-danger)] hover:bg-[var(--fb-danger-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          <span>Mass Delete</span>
-        </button>
       </div>
       </div>
 

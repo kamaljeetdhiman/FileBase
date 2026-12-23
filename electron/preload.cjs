@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('filebase', {
 
   // Google OAuth 2.0 (main-process loopback + safeStorage)
   saveOAuthCredentials: (payload) => ipcRenderer.invoke('auth:saveCredentials', payload),
-  signInWithGoogle: () => ipcRenderer.invoke('auth:signIn'),
+  signInWithGoogle: (options) => ipcRenderer.invoke('auth:signIn', options),
   cancelSignIn: () => ipcRenderer.invoke('auth:cancelSignIn'),
   signOutGoogle: () => ipcRenderer.invoke('auth:signOut'),
   clearAllCredentials: () => ipcRenderer.invoke('auth:clearAllCredentials'),

@@ -23,9 +23,10 @@ function writeFileAtomic(filePath, data) {
  * and falls back to synchronous safeStorage on older Electron releases.
  */
 class SecureStore {
-  constructor({ userDataDir, safeStorage }) {
+  constructor({ userDataDir, safeStorage, hasBundledOAuth = false }) {
     this.userDataDir = userDataDir;
     this.safeStorage = safeStorage;
+    this.hasBundledOAuth = Boolean(hasBundledOAuth);
     this.settingsPath = path.join(userDataDir, 'settings.json');
     this.credentialsPath = path.join(userDataDir, 'credentials.enc');
     this.settings = this._loadSettings();
@@ -178,10 +179,13 @@ class SecureStore {
     const creds = await this.loadCredentials();
     const tokens = creds.tokens || null;
     const hasTokens = Boolean(tokens && (tokens.refresh_token || tokens.access_token));
+    const hasCustomOAuth = Boolean(creds.clientId && creds.clientSecret);
     return {
       settings: this.getSettings(),
       auth: {
         encryptionAvailable: this._encryptionAvailable,
+        hasBundledOAuth: this.hasBundledOAuth,
+        hasOAuthConfig: this.hasBundledOAuth || hasCustomOAuth,
         hasClientId: Boolean(creds.clientId),
         clientId: creds.clientId || '',
         hasClientSecret: Boolean(creds.clientSecret),

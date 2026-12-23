@@ -21,6 +21,7 @@ function devCspPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
+  publicDir: false,
   plugins: [react(), tailwindcss(), devCspPlugin()],
   server: {
     host: '127.0.0.1',

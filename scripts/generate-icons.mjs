@@ -1,6 +1,7 @@
 /**
  * Pure-Node PNG + ICO generator for FileBase.
- * Renders a crisp emerald-pine rounded-square icon containing clean white ledger grid lines.
+ * Renders the new geometric FileBase mark (navy pill stem + dual emerald arms)
+ * centered inside a crisp rounded-square tile for Windows taskbar, desktop, and installer icons.
  * Produces build/icon.png (256x256) and build/icon.ico (16/32/48/64/128/256 PNG-in-ICO).
  */
 import fs from 'node:fs';
@@ -8,6 +9,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const OUTPUT_DIR = path.resolve(process.cwd(), 'build');
+const PUBLIC_ICONS_DIR = path.resolve(process.cwd(), 'public', 'icons');
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -64,6 +66,20 @@ function roundedRectSdf(x, y, cx, cy, hw, hh, r) {
   return outside + inside - r;
 }
 
+// Horizontal arm with flat left edge and pill-rounded right edge
+function armSdf(x, y, xLeft, xRight, yTop, yBottom) {
+  const cy = (yTop + yBottom) / 2;
+  const r = (yBottom - yTop) / 2;
+  // Flat left edge xLeft; right semicircle centered at xRight - r
+  const cxRight = xRight - r;
+  if (x >= cxRight) {
+    return Math.hypot(x - cxRight, y - cy) - r;
+  }
+  const dxLeft = xLeft - x;
+  const dy = Math.abs(y - cy) - r;
+  return Math.max(dxLeft, dy);
+}
+
 function blendPixel(buf, idx, r, g, b, a) {
   const srcA = Math.max(0, Math.min(1, a));
   const dstA = buf[idx + 3] / 255;
@@ -81,7 +97,7 @@ function clamp01(v) {
 
 function renderIcon(size) {
   const buf = Buffer.alloc(size * size * 4);
-  const aa = 1.15 / size;
+  const aa = 1.2 / size;
 
   for (let py = 0; py < size; py += 1) {
     for (let px = 0; px < size; px += 1) {
@@ -89,85 +105,42 @@ function renderIcon(size) {
       const v = (py + 0.5) / size;
       const idx = (py * size + px) * 4;
 
-      // Outer rounded square (emerald-pine gradient)
-      const bgD = roundedRectSdf(u, v, 0.5, 0.5, 0.45, 0.45, 0.19);
+      // Crisp light squircle tile so the navy + emerald mark reads cleanly on dark & light OS themes
+      const bgD = roundedRectSdf(u, v, 0.5, 0.5, 0.46, 0.46, 0.21);
       const bgCov = clamp01(0.5 - bgD / aa);
       if (bgCov > 0) {
-        const t = clamp01((u * 0.35 + v * 0.85) * 0.95);
-        const r = Math.round(18 * (1 - t) + 10 * t); // #127B58 -> #0A523B
-        const g = Math.round(128 * (1 - t) + 84 * t);
-        const b = Math.round(92 * (1 - t) + 61 * t);
+        const t = clamp01(v);
+        const r = Math.round(255 * (1 - t) + 244 * t);
+        const g = Math.round(255 * (1 - t) + 247 * t);
+        const b = Math.round(255 * (1 - t) + 246 * t);
         blendPixel(buf, idx, r, g, b, bgCov);
 
-        // Smooth inner top bevel highlight (no hard horizontal cutoff)
-        const rimD = roundedRectSdf(u, v, 0.5, 0.5, 0.435, 0.435, 0.178);
-        const rimBand = clamp01(1 - Math.abs(rimD) / (0.012 + aa));
-        const rimFade = Math.pow(clamp01(1 - v * 1.15), 1.6);
-        if (rimBand > 0 && rimFade > 0) {
-          blendPixel(buf, idx, 167, 243, 208, rimBand * 0.22 * rimFade);
+        // Subtle outer hairline border
+        const rimBand = clamp01(1 - Math.abs(bgD) / (0.012 + aa));
+        if (rimBand > 0) {
+          blendPixel(buf, idx, 26, 38, 57, rimBand * 0.14 * bgCov);
         }
       }
 
-      // Crisp ledger sheet card inside
-      const cardD = roundedRectSdf(u, v, 0.5, 0.505, 0.275, 0.29, 0.055);
-      const cardCov = clamp01(0.5 - cardD / aa);
-      if (cardCov > 0) {
-        blendPixel(buf, idx, 250, 252, 251, cardCov);
+      // Vertical navy rounded-pill stem (x: 0.19..0.37, y: 0.18..0.82)
+      const stemD = roundedRectSdf(u, v, 0.28, 0.5, 0.088, 0.32, 0.088);
+      const stemCov = clamp01(0.5 - stemD / aa);
+      if (stemCov > 0) {
+        blendPixel(buf, idx, 26, 38, 57, stemCov); // #1A2639
+      }
 
-        // Header bar clipped seamlessly inside the rounded card
-        const hdrCov = clamp01((0.37 - v) / aa) * cardCov;
-        if (hdrCov > 0) {
-          blendPixel(buf, idx, 211, 240, 228, hdrCov);
-        }
+      // Top shorter emerald arm (x: 0.41..0.74, y: 0.18..0.41)
+      const topArmD = armSdf(u, v, 0.41, 0.745, 0.18, 0.415);
+      const topArmCov = clamp01(0.5 - topArmD / aa);
+      if (topArmCov > 0) {
+        blendPixel(buf, idx, 0, 148, 100, topArmCov); // #009464
+      }
 
-        // Single-pass grid divider mask (no double-darkened intersections)
-        const lineHalf = Math.max(0.007, 0.45 / size);
-        let gridCov = 0;
-        for (const ry of [0.37, 0.51, 0.65]) {
-          const d = Math.abs(v - ry);
-          gridCov = Math.max(gridCov, clamp01((lineHalf + aa - d) / aa));
-        }
-        if (v >= 0.37) {
-          const colD = Math.abs(u - 0.565);
-          gridCov = Math.max(gridCov, clamp01((lineHalf + aa - colD) / aa));
-        }
-        if (gridCov > 0) {
-          blendPixel(buf, idx, 15, 107, 78, gridCov * cardCov * 0.34);
-        }
-
-        // Stylized emerald header pills
-        const bar1 = roundedRectSdf(u, v, 0.39, 0.296, 0.095, 0.022, 0.011);
-        const bar1Cov = clamp01(0.5 - bar1 / aa) * cardCov;
-        if (bar1Cov > 0) blendPixel(buf, idx, 15, 107, 78, bar1Cov);
-
-        const dot = roundedRectSdf(u, v, 0.67, 0.296, 0.048, 0.022, 0.011);
-        const dotCov = clamp01(0.5 - dot / aa) * cardCov;
-        if (dotCov > 0) blendPixel(buf, idx, 15, 107, 78, dotCov * 0.72);
-
-        // Filled data bars in rows (representing crisp ledger entries)
-        const entries = [
-          [0.39, 0.44, 0.11, 0.019],
-          [0.67, 0.44, 0.055, 0.019],
-          [0.378, 0.58, 0.098, 0.019],
-          [0.67, 0.58, 0.055, 0.019],
-          [0.398, 0.72, 0.118, 0.02],
-          [0.67, 0.72, 0.06, 0.022],
-        ];
-        for (let i = 0; i < entries.length; i += 1) {
-          const [ex, ey, ehw, ehh] = entries[i];
-          const ed = roundedRectSdf(u, v, ex, ey, ehw, ehh, 0.01);
-          const ec = clamp01(0.5 - ed / aa) * cardCov;
-          if (ec > 0) {
-            if (i === 5) {
-              // Accent total cell
-              blendPixel(buf, idx, 15, 107, 78, ec);
-            } else if (i % 2 === 1) {
-              blendPixel(buf, idx, 15, 107, 78, ec * 0.62);
-            } else {
-              blendPixel(buf, idx, 45, 72, 63, ec * 0.58);
-            }
-          }
-        }
+      // Bottom longer vibrant emerald arm (x: 0.41..0.82, y: 0.585..0.82)
+      const botArmD = armSdf(u, v, 0.41, 0.815, 0.585, 0.82);
+      const botArmCov = clamp01(0.5 - botArmD / aa);
+      if (botArmCov > 0) {
+        blendPixel(buf, idx, 5, 186, 120, botArmCov); // #05BA78
       }
     }
   }
@@ -178,8 +151,8 @@ function renderIcon(size) {
 function encodeIco(pngBuffers, sizes) {
   const count = pngBuffers.length;
   const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0); // reserved
-  header.writeUInt16LE(1, 2); // type: ICO
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
   header.writeUInt16LE(count, 4);
 
   const dirEntries = [];
@@ -191,10 +164,10 @@ function encodeIco(pngBuffers, sizes) {
     const entry = Buffer.alloc(16);
     entry[0] = size >= 256 ? 0 : size;
     entry[1] = size >= 256 ? 0 : size;
-    entry[2] = 0; // palette colors
-    entry[3] = 0; // reserved
-    entry.writeUInt16LE(1, 4); // planes
-    entry.writeUInt16LE(32, 6); // bpp
+    entry[2] = 0;
+    entry[3] = 0;
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt16LE(32, 6);
     entry.writeUInt32LE(png.length, 8);
     entry.writeUInt32LE(offset, 12);
     dirEntries.push(entry);
@@ -205,8 +178,12 @@ function encodeIco(pngBuffers, sizes) {
 }
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+fs.mkdirSync(PUBLIC_ICONS_DIR, { recursive: true });
 const sizes = [16, 32, 48, 64, 128, 256];
 const pngs = sizes.map((s) => renderIcon(s));
 fs.writeFileSync(path.join(OUTPUT_DIR, 'icon.png'), pngs[pngs.length - 1]);
 fs.writeFileSync(path.join(OUTPUT_DIR, 'icon.ico'), encodeIco(pngs, sizes));
-console.log(`Generated build/icon.png (256x256) and build/icon.ico (${sizes.join(', ')}px)`);
+fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'apple-touch-icon.png'), renderIcon(180));
+fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'icon-192.png'), renderIcon(192));
+fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'icon-512.png'), renderIcon(512));
+console.log(`Generated build/icon.png, build/icon.ico (${sizes.join(', ')}px), and public/icons/ PWA icons`);

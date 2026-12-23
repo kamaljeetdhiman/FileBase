@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { URL } = require('node:url');
@@ -7,6 +9,39 @@ const { google } = require('googleapis');
 const { GOOGLE_SCOPES } = require('./constants.cjs');
 
 const AUTH_TIMEOUT_MS = 3 * 60 * 1000;
+
+/**
+ * Loads optional app-bundled Google Desktop OAuth credentials so end-users
+ * can sign in with 1 click without creating their own Google Cloud project.
+ * Reads either build/runtime env vars or gitignored `electron/oauth.defaults.json`.
+ */
+function loadBundledOAuthDefaults() {
+  const envId = String(process.env.FILEBASE_GOOGLE_CLIENT_ID || '').trim();
+  const envSecret = String(process.env.FILEBASE_GOOGLE_CLIENT_SECRET || '').trim();
+  if (envId && envSecret) {
+    return { clientId: envId, clientSecret: envSecret };
+  }
+
+  try {
+    const defaultsPath = path.join(__dirname, '..', 'oauth.defaults.json');
+    if (fs.existsSync(defaultsPath)) {
+      const parsed = JSON.parse(fs.readFileSync(defaultsPath, 'utf8'));
+      const clientId = String(parsed?.clientId || '').trim();
+      const clientSecret = String(parsed?.clientSecret || '').trim();
+      if (
+        clientId &&
+        clientSecret &&
+        !clientId.startsWith('YOUR_') &&
+        !clientSecret.startsWith('YOUR_')
+      ) {
+        return { clientId, clientSecret };
+      }
+    }
+  } catch {
+    // Ignore malformed optional defaults file
+  }
+  return null;
+}
 
 function renderCallbackHtml({ success, title, message }) {
   const accent = success ? '#0F6B4E' : '#B91C1C';
@@ -85,8 +120,35 @@ class GoogleAuthService {
     return this.secureStore.getPublicState();
   }
 
-  async getAuthorizedClient() {
+  async _resolveClientCredentials() {
     const creds = await this.secureStore.loadCredentials();
+    if (creds.clientId && creds.clientSecret) {
+      return {
+        clientId: creds.clientId,
+        clientSecret: creds.clientSecret,
+        tokens: creds.tokens || null,
+        userEmail: creds.userEmail || null,
+      };
+    }
+    const bundled = loadBundledOAuthDefaults();
+    if (bundled) {
+      return {
+        clientId: bundled.clientId,
+        clientSecret: bundled.clientSecret,
+        tokens: creds.tokens || null,
+        userEmail: creds.userEmail || null,
+      };
+    }
+    return {
+      clientId: '',
+      clientSecret: '',
+      tokens: creds.tokens || null,
+      userEmail: creds.userEmail || null,
+    };
+  }
+
+  async getAuthorizedClient() {
+    const creds = await this._resolveClientCredentials();
     if (!creds.clientId || !creds.clientSecret) {
       const err = new Error('Google OAuth Client ID and Secret are not configured.');
       err.code = 'MISSING_CREDENTIALS';
@@ -139,15 +201,20 @@ class GoogleAuthService {
     }
   }
 
-  async signIn() {
+  async signIn({ mode = 'signin', allowDriveEdit = true } = {}) {
     this.cancelActiveSignIn();
 
-    const creds = await this.secureStore.loadCredentials();
+    const creds = await this._resolveClientCredentials();
     if (!creds.clientId || !creds.clientSecret) {
       throw new Error(
         'Enter your Google OAuth Client ID and Client Secret in Settings before signing in.',
       );
     }
+
+    const requestedScopes = allowDriveEdit
+      ? GOOGLE_SCOPES
+      : GOOGLE_SCOPES.filter((s) => s !== 'https://www.googleapis.com/auth/drive.file');
+    const oauthPrompt = mode === 'signup' ? 'consent select_account' : 'consent';
 
     const state = crypto.randomBytes(24).toString('hex');
     const tempClient = new google.auth.OAuth2(creds.clientId, creds.clientSecret);
@@ -317,8 +384,8 @@ class GoogleAuthService {
         );
         const authUrl = authClient.generateAuthUrl({
           access_type: 'offline',
-          prompt: 'consent',
-          scope: GOOGLE_SCOPES,
+          prompt: oauthPrompt,
+          scope: requestedScopes,
           state,
           code_challenge: codeChallenge,
           code_challenge_method: 'S256',
@@ -339,7 +406,7 @@ class GoogleAuthService {
   async signOut() {
     this.cancelActiveSignIn();
     try {
-      const creds = await this.secureStore.loadCredentials();
+      const creds = await this._resolveClientCredentials();
       const tokenToRevoke =
         creds.tokens && (creds.tokens.refresh_token || creds.tokens.access_token);
       if (tokenToRevoke && creds.clientId && creds.clientSecret) {
@@ -363,4 +430,4 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-module.exports = { GoogleAuthService };
+module.exports = { GoogleAuthService, renderCallbackHtml, loadBundledOAuthDefaults };

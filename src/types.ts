@@ -4,6 +4,7 @@ export type SyncStateKind =
   | 'idle'
   | 'syncing'
   | 'synced'
+  | 'waiting'
   | 'offline'
   | 'error'
   | 'unconfigured'
@@ -49,6 +50,8 @@ export interface AppSettings {
 
 export interface AuthPublicState {
   encryptionAvailable: boolean;
+  hasBundledOAuth?: boolean;
+  hasOAuthConfig?: boolean;
   hasClientId: boolean;
   clientId: string;
   hasClientSecret: boolean;
@@ -87,6 +90,14 @@ export interface SyncStatus {
   status: SyncStateKind;
   isOnline: boolean;
   pendingCount: number;
+  retryInSeconds?: number | null;
+  lastMergeStats?: {
+    addedFromRemote: number;
+    updatedFromRemote: number;
+    deletedFromRemote: number;
+    keptLocal: number;
+    conflicts: number;
+  } | null;
   lastSyncedAt: string | null;
   lastError: string | null;
   sheetId: string | null;
@@ -221,7 +232,12 @@ export interface FileBaseBridge {
   getDiagnostics: () => Promise<DiagnosticsInfo>;
 
   saveOAuthCredentials: (payload: { clientId: string; clientSecret: string }) => Promise<PublicAppState>;
-  signInWithGoogle: () => Promise<PublicAppState>;
+  signInWithGoogle: (options?: {
+    mode?: 'signup' | 'signin';
+    allowDriveEdit?: boolean;
+    autoCreateSheet?: boolean;
+    sheetTitle?: string;
+  }) => Promise<PublicAppState & { autoCreatedSheet?: boolean }>;
   cancelSignIn: () => Promise<{ cancelled: boolean }>;
   signOutGoogle: () => Promise<PublicAppState>;
   clearAllCredentials: () => Promise<PublicAppState>;

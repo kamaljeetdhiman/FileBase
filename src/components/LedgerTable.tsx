@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarX2,
   Check,
   ChevronRight,
   Clock,
@@ -34,6 +35,7 @@ interface LedgerTableProps {
   pendingIds: Set<string>;
   failedIds: Set<string>;
   currency: CurrencyCode;
+  searchQuery?: string;
   hasActiveFilters: boolean;
   viewMode: LedgerViewMode;
   expandedDates: Set<string>;
@@ -106,6 +108,24 @@ function getWeekdayLabel(isoDate: string): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short' });
 }
 
+function HighlightMatch({ text, query }: { text: string; query: string }) {
+  const q = query.trim();
+  if (!q) return <>{text}</>;
+  const lowerText = text.toLowerCase();
+  const lowerQ = q.toLowerCase();
+  const idx = lowerText.indexOf(lowerQ);
+  if (idx === -1) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="rounded bg-[var(--fb-warn-soft)] px-0.5 text-[var(--fb-text)] ring-1 ring-[var(--fb-warn-border)]">
+        {text.slice(idx, idx + q.length)}
+      </mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
 export function LedgerTable({
   records,
   customerProfiles,
@@ -113,6 +133,7 @@ export function LedgerTable({
   pendingIds,
   failedIds,
   currency,
+  searchQuery = '',
   hasActiveFilters,
   viewMode,
   expandedDates,
@@ -131,6 +152,30 @@ export function LedgerTable({
   const [savingId, setSavingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [visibleFlatCount, setVisibleFlatCount] = useState(120);
+  const [visibleDateCount, setVisibleDateCount] = useState(30);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Reset windows when switching view mode or filter changes so List View & Expand All stay buttery smooth
+  useEffect(() => {
+    setVisibleFlatCount(120);
+    setVisibleDateCount(30);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [viewMode, searchQuery, records.length]);
+
+  const handleScrollLoadMore = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 320) {
+      if (viewMode === 'flat') {
+        setVisibleFlatCount((prev) => (prev < records.length ? prev + 120 : prev));
+      } else if (viewMode === 'grouped' || viewMode === 'date') {
+        setVisibleDateCount((prev) => prev + 30);
+      }
+    }
+  }, [viewMode, records.length]);
 
   // Smoothly scroll a jumped-to customer visit dropdown into view
   useEffect(() => {
@@ -355,26 +400,50 @@ export function LedgerTable({
     }
   };
 
+  // Show the column header bar ONLY in flat (list) mode OR when a dropdown is opened down to item rows.
+  // MUST live before the early `if (records.length === 0)` return to respect Rules of Hooks!
+  const showColumnHeader = useMemo(() => {
+    if (viewMode === 'flat') return true;
+    if (viewMode === 'date') {
+      return dateBuckets.some((day) => expandedDates.has(day.date));
+    }
+    if (viewMode === 'grouped') {
+      return dateBuckets.some(
+        (day) =>
+          expandedDates.has(day.date) &&
+          day.customers.some((c) => expandedGroups.has(c.key)),
+      );
+    }
+    if (viewMode === 'customer') {
+      return customerBuckets.some((c) => expandedGroups.has(`cust:${c.normKey}`));
+    }
+    return false;
+  }, [viewMode, dateBuckets, customerBuckets, expandedDates, expandedGroups]);
+
   if (records.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center bg-transparent px-6 py-16 text-center">
-        <div className="fb-glass-card animate-fb-in flex max-w-md flex-col items-center rounded-2xl border border-[var(--fb-glass-outer-border)] px-8 py-9">
-        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] text-[var(--fb-accent)] shadow-[var(--fb-shadow-sm)]">
-          <FileSpreadsheet className="h-6 w-6" />
+        <div className="fb-glass-card animate-fb-in flex max-w-sm flex-col items-center rounded-[24px] border border-[var(--fb-glass-outer-border)] px-8 py-9">
+        <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] text-[var(--fb-text-muted)]">
+          {totalUnfilteredCount === 0 ? (
+            <FileSpreadsheet className="h-6 w-6 text-[var(--fb-accent)]" />
+          ) : (
+            <CalendarX2 className="h-6 w-6" />
+          )}
         </div>
         {totalUnfilteredCount === 0 ? (
           <>
-            <h2 className="text-[16.5px] font-bold tracking-tight text-[var(--fb-text)]">
+            <h2 className="text-[16.5px] font-semibold tracking-tight text-[var(--fb-text)]">
               Your ledger is ready
             </h2>
-            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--fb-text-secondary)]">
-              Click <strong className="font-semibold text-[var(--fb-text)]">New Entry</strong> (or press <kbd className="rounded border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-1.5 py-0.5 font-mono text-[11px] font-semibold">Ctrl+N</kbd>) to record a visit, or bring over your existing Excel/CSV spreadsheet.
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--fb-text-secondary)]">
+              Click <strong className="font-semibold text-[var(--fb-text)]">New Entry</strong> to record a visit, or bring over your existing Excel/CSV spreadsheet.
             </p>
             <div className="mt-5 flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={onFocusQuickAdd}
-                className="fb-btn-primary fb-focus flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold text-[var(--fb-text-inverse)]"
+                className="fb-btn-primary fb-focus flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-[var(--fb-text-inverse)]"
               >
                 <Plus className="h-4 w-4 stroke-[2.5]" />
                 Add First Entry
@@ -382,7 +451,7 @@ export function LedgerTable({
               <button
                 type="button"
                 onClick={onOpenImport}
-                className="fb-btn fb-glass-pill fb-focus flex items-center gap-1.5 rounded-lg border border-[var(--fb-border-strong)] px-3.5 py-2 text-[13px] font-semibold text-[var(--fb-text)] hover:bg-[var(--fb-surface)]"
+                className="fb-btn fb-glass-pill fb-focus flex items-center gap-1.5 rounded-full border border-[var(--fb-border-strong)] px-3.5 py-2 text-[13px] font-semibold text-[var(--fb-text)] hover:bg-[var(--fb-surface)]"
               >
                 <FileSpreadsheet className="h-4 w-4 text-[var(--fb-accent)]" />
                 Import Excel / CSV
@@ -391,19 +460,19 @@ export function LedgerTable({
           </>
         ) : (
           <>
-            <h2 className="text-[15.5px] font-bold text-[var(--fb-text)]">
-              No matching transactions
+            <h2 className="text-[16px] font-semibold tracking-tight text-[var(--fb-text)]">
+              No entries found
             </h2>
-            <p className="mt-1 text-[13.5px] text-[var(--fb-text-secondary)]">
-              Try widening the date range, clearing search text, or selecting all customers.
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--fb-text-secondary)]">
+              There are no transactions matching this date or filter.
             </p>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="fb-btn fb-focus mt-4 rounded-lg border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-4 py-1.5 text-[13px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-surface-active)]"
+                className="fb-btn fb-focus mt-4 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-4 py-1.5 text-[12.5px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-surface-active)]"
               >
-                Reset all filters
+                Show all entries
               </button>
             )}
           </>
@@ -443,8 +512,6 @@ export function LedgerTable({
           if (!isEditing) startEdit(record);
         }}
         className={`group transition-colors ${
-          insideGroup ? 'animate-fb-row ' : ''
-        }${
           isEditing
             ? 'bg-[var(--fb-accent-soft)]'
             : idx % 2 === 1
@@ -563,24 +630,8 @@ export function LedgerTable({
           {formatCurrency(draftTotal, currency)}
         </td>
 
-        {/* Notes */}
-        <td className="border-b border-r border-[var(--fb-border-subtle)] px-3 py-2 text-[13px] text-[var(--fb-text-muted)]">
-          {isEditing && draft ? (
-            <input
-              type="text"
-              aria-label="Edit notes"
-              value={draft.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              placeholder="Optional"
-              className={editInput}
-            />
-          ) : (
-            <span className="line-clamp-1">{record.notes || ''}</span>
-          )}
-        </td>
-
         {/* Actions */}
-        <td className="border-b border-[var(--fb-border-subtle)] px-2 py-1.5 text-center">
+        <td className="border-b border-r border-[var(--fb-border-subtle)] px-2 py-1.5 text-center">
           {isEditing ? (
             <div className="flex items-center justify-center gap-1">
               <button
@@ -647,89 +698,127 @@ export function LedgerTable({
             </div>
           )}
         </td>
+
+        {/* Notes (rightmost column) */}
+        <td className="border-b border-[var(--fb-border-subtle)] px-3 py-2 text-[13px] text-[var(--fb-text-muted)]">
+          {isEditing && draft ? (
+            <input
+              type="text"
+              aria-label="Edit notes"
+              value={draft.notes}
+              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              placeholder="Optional"
+              className={editInput}
+            />
+          ) : (
+            <span className="line-clamp-1">{record.notes || ''}</span>
+          )}
+        </td>
       </tr>
     );
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-[var(--fb-surface)]/88 backdrop-blur-sm">
-      <table className="w-full min-w-[860px] border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-[var(--fb-surface-muted)]/92 text-[11.5px] font-bold uppercase tracking-wider text-[var(--fb-text-secondary)] backdrop-blur-md">
-          <tr>
-            <th className="w-[140px] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
-              Date
-            </th>
-            <th className="w-[21%] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
-              Customer
-            </th>
-            <th className="w-[22%] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
-              Item
-            </th>
-            <th className="w-[80px] border-b border-r border-[var(--fb-border)] px-3 py-2.5 text-right">
-              Qty
-            </th>
-            <th className="w-[120px] border-b border-r border-[var(--fb-border)] px-3 py-2.5 text-right">
-              Unit Price
-            </th>
-            <th className="w-[132px] border-b border-r border-[var(--fb-border)] px-3 py-2.5 text-right">
-              Total
-            </th>
-            <th className="min-w-[120px] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
-              Notes
-            </th>
-            <th className="w-[96px] border-b border-[var(--fb-border)] px-2.5 py-2.5 text-center">
-              Actions
-            </th>
-          </tr>
-        </thead>
+    <div
+      ref={scrollContainerRef}
+      onScroll={handleScrollLoadMore}
+      className="min-h-0 flex-1 overflow-auto bg-[var(--fb-surface)]/88 backdrop-blur-sm"
+    >
+      <table key={viewMode} className="animate-fb-in w-full min-w-[860px] border-collapse text-left">
+        {showColumnHeader && (
+          <thead className="animate-fb-thead sticky top-0 z-10 bg-[var(--fb-surface-muted)]/92 text-[11.5px] font-semibold text-[var(--fb-text-secondary)] backdrop-blur-md">
+            <tr>
+              <th className="w-[140px] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
+                Date
+              </th>
+              <th className="w-[21%] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
+                Customer
+              </th>
+              <th className="w-[22%] border-b border-r border-[var(--fb-border)] px-3 py-2.5">
+                Item
+              </th>
+              <th className="w-[80px] border-b border-r border-[var(--fb-border)] px-3 py-2.5 text-right">
+                Qty
+              </th>
+              <th className="w-[120px] border-b border-r border-[var(--fb-border)] px-3 py-2.5 text-right">
+                Unit Price
+              </th>
+              <th className="w-[132px] border-b border-r border-[var(--fb-border)] px-3 py-2.5 text-right">
+                Total
+              </th>
+              <th className="w-[96px] border-b border-r border-[var(--fb-border)] px-2.5 py-2.5 text-center">
+                Actions
+              </th>
+              <th className="min-w-[140px] border-b border-[var(--fb-border)] px-3 py-2.5">
+                Notes
+              </th>
+            </tr>
+          </thead>
+        )}
 
         <tbody className="text-[14px]">
           {viewMode === 'grouped' || viewMode === 'date'
-            ? dateBuckets.map((day) => {
-                const isDateExpanded = expandedDates.has(day.date);
-                return (
-                  <Fragment key={day.date}>
-                    {/* LEVEL 1: DATE GROUP ROW */}
-                    <tr
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={isDateExpanded}
-                      onClick={() => onToggleDate(day.date)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onToggleDate(day.date);
-                        }
-                      }}
-                      className={`fb-focus cursor-pointer select-none transition-colors ${
-                        isDateExpanded
-                          ? 'bg-[var(--fb-surface-active)]/65 hover:bg-[var(--fb-surface-active)]'
-                          : 'bg-[var(--fb-surface-muted)]/75 hover:bg-[var(--fb-surface-hover)]'
-                      }`}
-                    >
-                      <td
-                        colSpan={8}
-                        className="border-b border-[var(--fb-border)] px-3 py-2.5"
+              ? dateBuckets.slice(0, visibleDateCount).map((day) => {
+                  const isDateExpanded = expandedDates.has(day.date);
+                  const qNorm = searchQuery.trim().toLowerCase();
+                  const displayDateText = formatDisplayDate(day.date);
+                  const isDateMatch = Boolean(
+                    qNorm &&
+                      (displayDateText.toLowerCase().includes(qNorm) ||
+                        day.date.toLowerCase().includes(qNorm) ||
+                        day.weekday.toLowerCase().includes(qNorm)),
+                  );
+                  return (
+                    <Fragment key={day.date}>
+                      {/* LEVEL 1: DATE GROUP ROW */}
+                      <tr
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isDateExpanded}
+                        onClick={() => onToggleDate(day.date)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onToggleDate(day.date);
+                          }
+                        }}
+                        className={`fb-focus cursor-pointer select-none transition-colors ${
+                          isDateMatch
+                            ? 'bg-[var(--fb-warn-soft)]/55 ring-1 ring-inset ring-[var(--fb-warn-border)] hover:bg-[var(--fb-warn-soft)]/80'
+                            : isDateExpanded
+                              ? 'bg-[var(--fb-surface-active)]/65 hover:bg-[var(--fb-surface-active)]'
+                              : 'bg-[var(--fb-surface-muted)]/75 hover:bg-[var(--fb-surface-hover)]'
+                        }`}
                       >
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] text-[var(--fb-accent)] shadow-[var(--fb-shadow-sm)] transition-colors">
-                              <ChevronRight
-                                className={`h-3.5 w-3.5 transition-transform duration-200 ease-out ${
-                                  isDateExpanded ? 'rotate-90' : ''
-                                }`}
-                              />
-                            </span>
-
-                            <span className="whitespace-nowrap text-[14px] font-bold tabular-nums text-[var(--fb-text)]">
-                              {formatDisplayDate(day.date)}
-                            </span>
-
-                            {day.weekday && (
-                              <span className="text-[12px] font-medium text-[var(--fb-text-muted)]">
-                                {day.weekday}
+                        <td
+                          colSpan={8}
+                          className="border-b border-[var(--fb-border)] px-3 py-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] text-[var(--fb-accent)] shadow-[var(--fb-shadow-sm)] transition-colors">
+                                <ChevronRight
+                                  className={`h-3.5 w-3.5 transition-transform duration-200 ease-out ${
+                                    isDateExpanded ? 'rotate-90' : ''
+                                  }`}
+                                />
                               </span>
-                            )}
+
+                              <span
+                                className={`whitespace-nowrap text-[14px] font-bold tabular-nums ${
+                                  isDateMatch
+                                    ? 'rounded-md bg-[var(--fb-warn-soft)] px-1.5 py-0.5 text-[var(--fb-warn)] ring-1 ring-[var(--fb-warn-border)]'
+                                    : 'text-[var(--fb-text)]'
+                                }`}
+                              >
+                                <HighlightMatch text={displayDateText} query={searchQuery} />
+                              </span>
+
+                              {day.weekday && (
+                                <span className="text-[12px] font-medium text-[var(--fb-text-muted)]">
+                                  <HighlightMatch text={day.weekday} query={searchQuery} />
+                                </span>
+                              )}
 
                             <span className="rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-[var(--fb-text-secondary)]">
                               {day.customers.length}{' '}
@@ -791,6 +880,11 @@ export function LedgerTable({
                         const isCustExpanded = expandedGroups.has(group.key);
                         const isHighlighted = highlightedGroupKey === group.key;
                         const profile = customerProfiles[group.customerName.trim().toLowerCase()];
+                        const qNorm = searchQuery.trim().toLowerCase();
+                        const matchName = Boolean(qNorm && group.customerName.toLowerCase().includes(qNorm));
+                        const matchAddr = Boolean(qNorm && profile?.address?.toLowerCase().includes(qNorm));
+                        const matchRef = Boolean(qNorm && profile?.referencePerson?.toLowerCase().includes(qNorm));
+                        const isPersonSearchHit = matchName || matchAddr || matchRef;
                         return (
                           <Fragment key={group.key}>
                             <tr
@@ -808,9 +902,11 @@ export function LedgerTable({
                               className={`animate-fb-row fb-focus cursor-pointer select-none transition-colors ${
                                 isHighlighted
                                   ? 'animate-fb-highlight bg-[var(--fb-accent-soft)]'
-                                  : isCustExpanded
-                                    ? 'bg-[var(--fb-surface-active)]/35 hover:bg-[var(--fb-surface-hover)]'
-                                    : 'bg-[var(--fb-surface)] hover:bg-[var(--fb-surface-hover)]'
+                                  : isPersonSearchHit
+                                    ? 'bg-[var(--fb-accent-soft)]/55 hover:bg-[var(--fb-accent-soft)]/80'
+                                    : isCustExpanded
+                                      ? 'bg-[var(--fb-surface-active)]/35 hover:bg-[var(--fb-surface-hover)]'
+                                      : 'bg-[var(--fb-surface)] hover:bg-[var(--fb-surface-hover)]'
                               }`}
                             >
                               <td
@@ -827,19 +923,41 @@ export function LedgerTable({
                                       />
                                     </span>
 
-                                    <span className="truncate text-[13.5px] font-semibold text-[var(--fb-text)]">
-                                      {group.customerName}
+                                    <span
+                                      className={`truncate text-[13.5px] font-semibold ${
+                                        matchName
+                                          ? 'rounded-md bg-[var(--fb-warn-soft)] px-1.5 py-0.5 text-[var(--fb-text)] ring-1 ring-[var(--fb-warn-border)]'
+                                          : 'text-[var(--fb-text)]'
+                                      }`}
+                                    >
+                                      <HighlightMatch text={group.customerName} query={searchQuery} />
                                     </span>
 
                                     {profile?.address && (
-                                      <span className="hidden items-center gap-0.5 rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fb-text-muted)] sm:inline-flex">
-                                        <MapPin className="h-2.5 w-2.5 text-[var(--fb-accent)]" />
-                                        <span className="max-w-[140px] truncate">{profile.address}</span>
+                                      <span
+                                        className={`hidden items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10.5px] font-medium sm:inline-flex ${
+                                          matchAddr
+                                            ? 'border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] text-[var(--fb-warn)] ring-1 ring-[var(--fb-warn-border)]'
+                                            : 'border-[var(--fb-border)] bg-[var(--fb-surface-muted)] text-[var(--fb-text-muted)]'
+                                        }`}
+                                      >
+                                        <MapPin className={`h-2.5 w-2.5 ${matchAddr ? 'text-[var(--fb-warn)]' : 'text-[var(--fb-accent)]'}`} />
+                                        <span className="max-w-[140px] truncate">
+                                          <HighlightMatch text={profile.address} query={searchQuery} />
+                                        </span>
                                       </span>
                                     )}
                                     {profile?.referencePerson && (
-                                      <span className="hidden items-center gap-0.5 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/60 px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fb-accent)] md:inline-flex">
-                                        <span className="max-w-[130px] truncate">Ref: {profile.referencePerson}</span>
+                                      <span
+                                        className={`hidden items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10.5px] font-medium md:inline-flex ${
+                                          matchRef
+                                            ? 'border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] text-[var(--fb-warn)] ring-1 ring-[var(--fb-warn-border)]'
+                                            : 'border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/60 text-[var(--fb-accent)]'
+                                        }`}
+                                      >
+                                        <span className="max-w-[130px] truncate">
+                                          Ref: <HighlightMatch text={profile.referencePerson} query={searchQuery} />
+                                        </span>
                                       </span>
                                     )}
 
@@ -977,7 +1095,29 @@ export function LedgerTable({
                     </Fragment>
                   );
                 })
-              : records.map((record, idx) => renderDataRow(record, idx, false))}
+              : (
+                  <>
+                    {records
+                      .slice(0, visibleFlatCount)
+                      .map((record, idx) => renderDataRow(record, idx, false))}
+                    {records.length > visibleFlatCount && (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="border-b border-[var(--fb-border-subtle)] bg-[var(--fb-surface-muted)]/50 px-4 py-3 text-center"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setVisibleFlatCount((prev) => prev + 150)}
+                            className="fb-btn fb-focus rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface)] px-4 py-1.5 text-[12px] font-medium text-[var(--fb-text-secondary)] hover:border-[var(--fb-accent-border)] hover:text-[var(--fb-accent)]"
+                          >
+                            Show more ({records.length - visibleFlatCount} remaining)
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                )}
         </tbody>
       </table>
     </div>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
-  CornerDownLeft,
   MapPin,
   Plus,
   Trash2,
@@ -11,6 +10,7 @@ import {
 import type { CurrencyCode, CustomerProfile, NewRecordInput } from '../types';
 import { formatCurrency, getCurrencySymbol, getTodayIso, roundMoney } from '../utils/format';
 import { AutocompleteInput } from './AutocompleteInput';
+import { SheetFrame } from './SheetFrame';
 
 interface DraftItemRow {
   rowId: string;
@@ -280,37 +280,35 @@ export function AddEntryModal({
   };
 
   const inputBase =
-    'fb-input h-9 w-full rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-2.5 text-[13.5px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] transition-colors';
+    'fb-input h-9 w-full rounded-lg border border-[var(--fb-border)] bg-[var(--fb-surface)] px-2.5 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] transition-colors';
+
+  const cellInput =
+    'h-9 w-full rounded-md border border-transparent bg-transparent px-2 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-surface)]/50 focus:border-[var(--fb-accent-border)] focus:bg-[var(--fb-surface)] focus:outline-none';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-entry-modal-title"
-      className="animate-fb-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/32 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <SheetFrame
+      ariaLabelledBy="add-entry-modal-title"
+      maxWidthClass="max-w-4xl"
+      onClose={onClose}
     >
-      <div className="animate-fb-modal fb-glass-modal flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl">
-        {/* Excel-green top ribbon bar */}
-        <div className="flex shrink-0 items-center justify-between border-b border-t-[4px] border-b-[var(--fb-border)] border-t-[var(--fb-accent)] bg-[var(--fb-surface-muted)] px-5 py-3.5">
+        {/* Clean header without top accent border */}
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--fb-border-subtle)] px-5 pb-3.5 pt-2">
           <div>
             <h2
               id="add-entry-modal-title"
-              className="text-[16px] font-bold text-[var(--fb-text)]"
+              className="text-[16px] font-semibold tracking-tight text-[var(--fb-text)]"
             >
               New Customer Entry
             </h2>
-            <p className="mt-0.5 text-[12px] text-[var(--fb-text-secondary)]">
-              Add one or multiple items for a visit — customer address &amp; balance auto-fill.
+            <p className="mt-0.5 text-[12px] text-[var(--fb-text-muted)]">
+              Record one or multiple items for a visit — saved details auto-fill
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close new entry popup"
-            className="fb-focus rounded-md p-1.5 text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
+            className="fb-focus rounded-full p-1.5 text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -329,185 +327,191 @@ export function AddEntryModal({
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto p-5">
-            {/* Customer & Balance Section */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-              <div className="lg:col-span-2">
-                <label
-                  htmlFor="ae-date"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]"
-                >
-                  Date
-                </label>
-                <input
-                  id="ae-date"
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className={`${inputBase} tabular-nums`}
-                />
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            {/* Grouped Section 1: Customer Details */}
+            <div className="rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface-muted)]/50 p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-[11.5px] font-medium text-[var(--fb-text-muted)]">
+                  Customer details
+                </span>
+                {!customerName && lastCustomer && (
+                  <button
+                    type="button"
+                    onClick={() => handleCustomerPick(lastCustomer)}
+                    className="fb-focus text-[11.5px] font-medium text-[var(--fb-accent)] hover:underline"
+                  >
+                    Use last ({lastCustomer})
+                  </button>
+                )}
               </div>
 
-              <div className="lg:col-span-3">
-                <div className="mb-1 flex items-center justify-between">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                <div className="lg:col-span-3">
+                  <label
+                    htmlFor="ae-date"
+                    className="mb-1 block text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
+                  >
+                    Date
+                  </label>
+                  <input
+                    id="ae-date"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className={`${inputBase} tabular-nums`}
+                  />
+                </div>
+
+                <div className="lg:col-span-5">
                   <label
                     htmlFor="ae-customer"
-                    className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]"
+                    className="mb-1 block text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
                   >
-                    Customer Name
+                    Customer name
                   </label>
-                  {!customerName && lastCustomer && (
-                    <button
-                      type="button"
-                      onClick={() => handleCustomerPick(lastCustomer)}
-                      className="text-[10.5px] font-semibold text-[var(--fb-accent)] hover:underline"
-                    >
-                      Use last
-                    </button>
-                  )}
-                </div>
-                <AutocompleteInput
-                  id="ae-customer"
-                  ariaLabel="Customer Name"
-                  inputRef={customerInputRef}
-                  value={customerName}
-                  onChange={(val) => {
-                    setCustomerName(val);
-                    applyCustomerProfileIfFound(val);
-                  }}
-                  suggestions={customerSuggestions}
-                  placeholder="e.g. Sharma Traders"
-                  className={inputBase}
-                  onSelectSuggestion={handleCustomerPick}
-                  onEnterKey={() => itemRefs.current.get(items[0]?.rowId || '')?.focus()}
-                />
-              </div>
-
-              <div className="lg:col-span-3">
-                <label
-                  htmlFor="ae-address"
-                  className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]"
-                >
-                  <MapPin className="h-3 w-3 text-[var(--fb-accent)]" />
-                  <span>Address (Optional)</span>
-                </label>
-                <input
-                  id="ae-address"
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Area / City / Market"
-                  className={inputBase}
-                />
-              </div>
-
-              <div className="lg:col-span-2">
-                <label
-                  htmlFor="ae-pending"
-                  className="mb-1 block text-right text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-warn)]"
-                >
-                  Pending ({sym})
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] font-semibold text-[var(--fb-warn)]">
-                    {sym}
-                  </span>
-                  <input
-                    id="ae-pending"
-                    type="number"
-                    inputMode="decimal"
-                    step="any"
-                    min="0"
-                    value={pendingInput}
-                    onChange={(e) => setPendingInput(e.target.value)}
-                    onFocus={(e) => e.target.select()}
-                    placeholder="0"
-                    className={`${inputBase} border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)]/50 pl-6 text-right font-semibold tabular-nums`}
+                  <AutocompleteInput
+                    id="ae-customer"
+                    ariaLabel="Customer Name"
+                    inputRef={customerInputRef}
+                    value={customerName}
+                    onChange={(val) => {
+                      setCustomerName(val);
+                      applyCustomerProfileIfFound(val);
+                    }}
+                    suggestions={customerSuggestions}
+                    placeholder="e.g. Sharma Traders"
+                    className={inputBase}
+                    onSelectSuggestion={handleCustomerPick}
+                    onEnterKey={() => itemRefs.current.get(items[0]?.rowId || '')?.focus()}
                   />
                 </div>
-              </div>
 
-              <div className="lg:col-span-2">
-                <label
-                  htmlFor="ae-extra"
-                  className="mb-1 block text-right text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-accent)]"
-                >
-                  Extra ({sym})
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] font-semibold text-[var(--fb-accent)]">
-                    {sym}
-                  </span>
+                <div className="lg:col-span-2">
+                  <label
+                    htmlFor="ae-pending"
+                    className="mb-1 block text-right text-[11.5px] font-medium text-[var(--fb-warn)]"
+                  >
+                    Pending ({sym})
+                  </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-[var(--fb-text-muted)]">
+                      {sym}
+                    </span>
+                    <input
+                      id="ae-pending"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      value={pendingInput}
+                      onChange={(e) => setPendingInput(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      placeholder="0.00"
+                      className={`${inputBase} pl-6 text-right font-medium tabular-nums`}
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-2">
+                  <label
+                    htmlFor="ae-extra"
+                    className="mb-1 block text-right text-[11.5px] font-medium text-[var(--fb-accent)]"
+                  >
+                    Extra ({sym})
+                  </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-[var(--fb-text-muted)]">
+                      {sym}
+                    </span>
+                    <input
+                      id="ae-extra"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      min="0"
+                      value={extraInput}
+                      onChange={(e) => setExtraInput(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      placeholder="0.00"
+                      className={`${inputBase} pl-6 text-right font-medium tabular-nums`}
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-4">
+                  <label
+                    htmlFor="ae-address"
+                    className="mb-1 flex items-center gap-1 text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
+                  >
+                    <MapPin className="h-3 w-3 text-[var(--fb-text-muted)]" />
+                    <span>Address</span>
+                  </label>
                   <input
-                    id="ae-extra"
-                    type="number"
-                    inputMode="decimal"
-                    step="any"
-                    min="0"
-                    value={extraInput}
-                    onChange={(e) => setExtraInput(e.target.value)}
-                    onFocus={(e) => e.target.select()}
-                    placeholder="0"
-                    className={`${inputBase} border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/50 pl-6 text-right font-semibold tabular-nums`}
+                    id="ae-address"
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Area / City / Market"
+                    className={inputBase}
                   />
                 </div>
-              </div>
 
-              <div className="sm:col-span-1 lg:col-span-4">
-                <label
-                  htmlFor="ae-reference"
-                  className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]"
-                >
-                  <UserCheck className="h-3 w-3 text-[var(--fb-accent)]" />
-                  <span>Reference Person (Optional)</span>
-                </label>
-                <input
-                  id="ae-reference"
-                  type="text"
-                  value={referencePerson}
-                  onChange={(e) => setReferencePerson(e.target.value)}
-                  placeholder="e.g. Dr. Verma / C/O Name"
-                  className={inputBase}
-                />
-              </div>
+                <div className="lg:col-span-4">
+                  <label
+                    htmlFor="ae-reference"
+                    className="mb-1 flex items-center gap-1 text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
+                  >
+                    <UserCheck className="h-3 w-3 text-[var(--fb-text-muted)]" />
+                    <span>Reference person</span>
+                  </label>
+                  <input
+                    id="ae-reference"
+                    type="text"
+                    value={referencePerson}
+                    onChange={(e) => setReferencePerson(e.target.value)}
+                    placeholder="e.g. Dr. Verma"
+                    className={inputBase}
+                  />
+                </div>
 
-              <div className="sm:col-span-1 lg:col-span-8">
-                <label
-                  htmlFor="ae-visit-note"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]"
-                >
-                  Customer / Visit Note (Optional)
-                </label>
-                <input
-                  id="ae-visit-note"
-                  type="text"
-                  value={visitNote}
-                  onChange={(e) => setVisitNote(e.target.value)}
-                  placeholder="Optional note for this whole visit (e.g. phone #, follow-up, UPI ref)"
-                  className={inputBase}
-                />
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label
+                    htmlFor="ae-visit-note"
+                    className="mb-1 block text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
+                  >
+                    Visit note
+                  </label>
+                  <input
+                    id="ae-visit-note"
+                    type="text"
+                    value={visitNote}
+                    onChange={(e) => setVisitNote(e.target.value)}
+                    placeholder="Phone #, follow-up, UPI ref"
+                    className={inputBase}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Items Table Card */}
-            <div className="rounded-lg border border-[var(--fb-border)] bg-[var(--fb-surface-muted)]/60 p-3">
-              <div className="mb-2 hidden items-center gap-2 px-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)] md:flex">
+            {/* Grouped Section 2: Unified Line-Items Table */}
+            <div className="overflow-hidden rounded-xl border border-[var(--fb-border)] bg-[var(--fb-surface)]/70">
+              <div className="hidden items-center gap-2 border-b border-[var(--fb-border-subtle)] bg-[var(--fb-surface-muted)]/75 px-3 py-2 text-[11px] font-medium text-[var(--fb-text-muted)] md:flex">
                 <span className="w-6 text-center">#</span>
-                <span className="flex-[1.7]">Item Name *</span>
-                <span className="w-[78px] text-right">Qty</span>
-                <span className="w-[120px] text-right">Unit Price ({sym})</span>
-                <span className="flex-1">Notes</span>
-                <span className="w-[105px] text-right">Line Total</span>
+                <span className="flex-[1.7] px-2">Item name</span>
+                <span className="w-[74px] px-2 text-right">Qty</span>
+                <span className="w-[116px] px-2 text-right">Unit price ({sym})</span>
+                <span className="flex-1 px-2">Notes</span>
+                <span className="w-[104px] text-right">Line total</span>
                 <span className="w-7" />
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="divide-y divide-[var(--fb-border-subtle)]">
                 {items.map((row, idx) => (
                   <div
                     key={row.rowId}
-                    className="animate-fb-row flex flex-wrap items-center gap-2 md:flex-nowrap"
+                    className="animate-fb-row flex flex-wrap items-center gap-2 px-3 py-1.5 transition-colors hover:bg-[var(--fb-surface-hover)]/50 md:flex-nowrap"
                   >
-                    <span className="flex h-7 w-6 shrink-0 items-center justify-center rounded border border-[var(--fb-border)] bg-[var(--fb-surface)] text-[11.5px] font-bold tabular-nums text-[var(--fb-text-secondary)]">
+                    <span className="w-6 shrink-0 text-center text-[12px] font-medium tabular-nums text-[var(--fb-text-muted)]">
                       {idx + 1}
                     </span>
 
@@ -526,8 +530,8 @@ export function AddEntryModal({
                         value={row.itemName}
                         onChange={(v) => updateItemRow(row.rowId, { itemName: v })}
                         suggestions={itemSuggestions}
-                        placeholder={idx === 0 ? 'e.g. Medicine / Product name' : 'Another item…'}
-                        className={inputBase}
+                        placeholder={idx === 0 ? 'Medicine or product name' : 'Another item'}
+                        className={cellInput}
                         onSelectSuggestion={(picked) =>
                           handleItemSuggestionPick(row.rowId, row.unitPrice, picked)
                         }
@@ -541,7 +545,7 @@ export function AddEntryModal({
                       />
                     </div>
 
-                    <div className="w-[78px] shrink-0">
+                    <div className="w-[74px] shrink-0">
                       <input
                         ref={(el) => {
                           qtyRefs.current.set(row.rowId, el);
@@ -555,12 +559,12 @@ export function AddEntryModal({
                         onChange={(e) => updateItemRow(row.rowId, { quantity: e.target.value })}
                         onFocus={(e) => e.target.select()}
                         placeholder="1"
-                        className={`${inputBase} text-right tabular-nums`}
+                        className={`${cellInput} text-right tabular-nums`}
                       />
                     </div>
 
-                    <div className="relative w-[120px] shrink-0">
-                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12.5px] font-medium text-[var(--fb-text-muted)]">
+                    <div className="relative w-[116px] shrink-0">
+                      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-[var(--fb-text-muted)]">
                         {sym}
                       </span>
                       <input
@@ -573,7 +577,7 @@ export function AddEntryModal({
                         onChange={(e) => updateItemRow(row.rowId, { unitPrice: e.target.value })}
                         onFocus={(e) => e.target.select()}
                         placeholder="0.00"
-                        className={`${inputBase} pl-6 text-right tabular-nums`}
+                        className={`${cellInput} pl-5 text-right tabular-nums`}
                       />
                     </div>
 
@@ -583,12 +587,12 @@ export function AddEntryModal({
                         type="text"
                         value={row.notes}
                         onChange={(e) => updateItemRow(row.rowId, { notes: e.target.value })}
-                        placeholder="Optional note"
-                        className={inputBase}
+                        placeholder="Optional"
+                        className={cellInput}
                       />
                     </div>
 
-                    <div className="w-[105px] shrink-0 text-right text-[13.5px] font-bold tabular-nums text-[var(--fb-text)]">
+                    <div className="w-[104px] shrink-0 text-right text-[13px] font-semibold tabular-nums text-[var(--fb-text)]">
                       {formatCurrency(computeRowTotal(row), currency)}
                     </div>
 
@@ -599,7 +603,7 @@ export function AddEntryModal({
                           onClick={() => removeItemRow(row.rowId)}
                           title="Remove item"
                           aria-label={`Remove item ${idx + 1}`}
-                          className="fb-focus flex h-7 w-7 items-center justify-center rounded text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-danger-soft)] hover:text-[var(--fb-danger)]"
+                          className="fb-focus flex h-7 w-7 items-center justify-center rounded-md text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-danger-soft)] hover:text-[var(--fb-danger)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -609,39 +613,31 @@ export function AddEntryModal({
                 ))}
               </div>
 
-              <div className="mt-3 flex items-center justify-between">
+              {/* Subtle full-width dashed Add Another Item button */}
+              <div className="border-t border-[var(--fb-border-subtle)] p-2">
                 <button
                   type="button"
                   onClick={addAnotherItemRow}
-                  className="fb-focus inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--fb-accent-border)] bg-[var(--fb-surface)] px-3 text-[12.5px] font-semibold text-[var(--fb-accent)] transition-colors hover:bg-[var(--fb-accent-soft)]"
+                  className="fb-focus flex h-8.5 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--fb-border-strong)] bg-transparent text-[12.5px] font-medium text-[var(--fb-text-secondary)] transition-colors hover:border-[var(--fb-accent-border)] hover:bg-[var(--fb-accent-soft)]/50 hover:text-[var(--fb-accent)]"
                 >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                  <span>Add Another Item</span>
+                  <Plus className="h-3.5 w-3.5 stroke-[2]" />
+                  <span>Add another item</span>
                 </button>
-                <span className="hidden items-center gap-1 text-[11.5px] text-[var(--fb-text-muted)] sm:inline-flex">
-                  <CornerDownLeft className="h-3 w-3" />
-                  <span>
-                    <kbd className="rounded border border-[var(--fb-border)] bg-[var(--fb-surface)] px-1 font-mono text-[10px]">
-                      Ctrl+Enter
-                    </kbd>{' '}
-                    saves all
-                  </span>
-                </span>
               </div>
             </div>
 
             {error && (
-              <p className="text-[13px] font-semibold text-[var(--fb-danger)]">{error}</p>
+              <p className="text-[13px] font-medium text-[var(--fb-danger)]">{error}</p>
             )}
           </div>
 
           {/* Modal Footer */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-5 py-3">
-            <div className="flex items-center gap-2 rounded-md border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-3 py-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--fb-accent)] opacity-85">
-                Bill Total
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--fb-border-subtle)] bg-[var(--fb-surface-muted)]/60 px-5 py-3">
+            <div className="flex items-baseline gap-2.5 rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface)] px-3.5 py-1.5">
+              <span className="text-[11.5px] font-medium text-[var(--fb-text-muted)]">
+                Bill total
               </span>
-              <span className="text-[16px] font-bold tabular-nums text-[var(--fb-accent)]">
+              <span className="text-[15px] font-semibold tabular-nums text-[var(--fb-accent)]">
                 {formatCurrency(grandTotal, currency)}
               </span>
             </div>
@@ -650,7 +646,7 @@ export function AddEntryModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="fb-focus h-9 rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface)] px-4 text-[13px] font-semibold text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-surface-hover)]"
+                className="fb-focus h-9 rounded-lg border border-[var(--fb-border)] bg-[var(--fb-surface)] px-4 text-[13px] font-medium text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-surface-hover)] hover:text-[var(--fb-text)]"
               >
                 Cancel
               </button>
@@ -659,7 +655,7 @@ export function AddEntryModal({
                 disabled={submitting}
                 className="fb-btn-primary fb-focus flex h-9 items-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold text-[var(--fb-text-inverse)] disabled:opacity-60"
               >
-                <Check className="h-4 w-4 stroke-[2.5]" />
+                <Check className="h-4 w-4 stroke-[2.2]" />
                 <span>
                   {submitting
                     ? 'Saving…'
@@ -671,7 +667,6 @@ export function AddEntryModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </SheetFrame>
   );
 }

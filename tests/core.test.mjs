@@ -25,7 +25,7 @@ const {
   formatShortClinicDate,
   buildClinicMonthRows,
 } = require('../electron/services/sheetsService.cjs');
-const { SyncEngine, classifyError } = require('../electron/services/syncEngine.cjs');
+const { SyncEngine, classifyError, threeWayMergeRecords } = require('../electron/services/syncEngine.cjs');
 const {
   guessMapping,
   guessMappingSmart,
@@ -346,9 +346,9 @@ test('SyncEngine: queues offline, auto-flushes on reconnect, and detects auth er
     unit_price: 150,
   });
 
-  // Attempt sync while network is down -> remains queued, status offline
+  // Attempt sync while network is down -> remains queued, status waiting for connection
   const st1 = await engine.syncNow({ pullAfterFlush: true });
-  assert.equal(st1.status, 'offline');
+  assert.equal(st1.status, 'waiting');
   assert.equal(st1.pendingCount, 1);
 
   // Network returns -> auto-sync flushes cleanly!
@@ -1007,4 +1007,272 @@ test('groupedLedgerParser: smartly extracts address, pending amount, extra amoun
   assert.equal(classifyHeaderMetaCell('CustomTown', { learnedHints: hints }).kind, 'address');
   assert.equal(classifyHeaderMetaCell('Banga Town', { learnedHints: hints }).kind, 'reference');
   fs.rmSync(learnDir, { recursive: true, force: true });
+});
+
+test('GoogleAuthService & SecureStore: resolves bundled OAuth defaults safely without exposing clientSecret', async () => {
+  const { GoogleAuthService } = require('../electron/services/googleAuth.cjs');
+  const dir = makeTempDir();
+  const fakeSafeStorage = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s) => Buffer.from(s, 'utf8'),
+    decryptStringAsync: async (b) => ({ result: b.toString('utf8'), shouldReEncrypt: false }),
+  };
+
+  const prevId = process.env.FILEBASE_GOOGLE_CLIENT_ID;
+  const prevSec = process.env.FILEBASE_GOOGLE_CLIENT_SECRET;
+  process.env.FILEBASE_GOOGLE_CLIENT_ID = 'bundled-client.apps.googleusercontent.com';
+  process.env.FILEBASE_GOOGLE_CLIENT_SECRET = 'GOCSPX-BUNDLED-SECRET';
+
+  try {
+    const store = new SecureStore({ userDataDir: dir, safeStorage: fakeSafeStorage, hasBundledOAuth: true });
+    const pub = await store.getPublicState();
+    assert.equal(pub.auth.hasBundledOAuth, true);
+    assert.equal(pub.auth.hasOAuthConfig, true);
+    assert.equal(JSON.stringify(pub).includes('BUNDLED-SECRET'), false);
+
+    const authSvc = new GoogleAuthService({ secureStore: store, openExternal: () => {} });
+    const resolved = await authSvc._resolveClientCredentials();
+    assert.equal(resolved.clientId, 'bundled-client.apps.googleusercontent.com');
+    assert.equal(resolved.clientSecret, 'GOCSPX-BUNDLED-SECRET');
+  } finally {
+    if (prevId === undefined) delete process.env.FILEBASE_GOOGLE_CLIENT_ID;
+    else process.env.FILEBASE_GOOGLE_CLIENT_ID = prevId;
+    if (prevSec === undefined) delete process.env.FILEBASE_GOOGLE_CLIENT_SECRET;
+    else process.env.FILEBASE_GOOGLE_CLIENT_SECRET = prevSec;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SyncEngine (3-way merge): preserves local +a and remote +b against base original', async () => {
+  const dir = makeTempDir();
+  const fakeSafeStorage = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s) => Buffer.from(s, 'utf8'),
+    decryptStringAsync: async (b) => ({ result: b.toString('utf8'), shouldReEncrypt: false }),
+  };
+  const store = new SecureStore({ userDataDir: dir, safeStorage: fakeSafeStorage });
+  await store.saveCredentials({
+    clientId: 'c',
+    clientSecret: 's',
+    tokens: { refresh_token: 'r' },
+    userEmail: 'u@example.com',
+  });
+  store.saveSettings({ sheetId: 'sheet-3way', sheetTitle: 'Test', sheetTabName: 'Ledger' });
+
+  const cache = new CacheStore({ userDataDir: dir });
+  const original = {
+    id: 'orig-1',
+    date: '2026-10-01',
+    customer_name: 'Alice',
+    item_name: 'Item O',
+    quantity: 1,
+    unit_price: 100,
+    total_price: 100,
+    notes: '',
+    updated_at: '2026-10-01T10:00:00.000Z',
+  };
+  let remoteRows = [{ ...original }];
+
+  const fakeSheets = {
+    fetchAllRecords: async () => remoteRows.map((r) => ({ ...r })),
+    syncRecordsByMonth: async (_cfg, records) => {
+      remoteRows = records.map((r) => ({ ...r }));
+    },
+  };
+
+  const engine = new SyncEngine({
+    secureStore: store,
+    cacheStore: cache,
+    sheetsService: fakeSheets,
+    retryIntervalMs: 60000,
+  });
+
+  try {
+    // Initial sync establishes base = original
+    const s0 = await engine.syncNow();
+    assert.equal(s0.status, 'synced');
+    assert.equal(cache.getBaseRecords().length, 1);
+
+    // Local adds +a
+    const recA = cache.addRecord({
+      id: 'local-a',
+      date: '2026-10-02',
+      customer_name: 'Bob',
+      item_name: 'Item A',
+      quantity: 1,
+      unit_price: 50,
+    });
+
+    // Remote (Sheets) adds +b independently
+    remoteRows.push({
+      id: 'remote-b',
+      date: '2026-10-03',
+      customer_name: 'Cara',
+      item_name: 'Item B',
+      quantity: 2,
+      unit_price: 75,
+      total_price: 150,
+      notes: 'added in sheets',
+      updated_at: '2026-10-03T11:00:00.000Z',
+    });
+
+    // Sync merges to original + a + b
+    const s1 = await engine.syncNow();
+    assert.equal(s1.status, 'synced');
+    assert.equal(s1.pendingCount, 0);
+
+    const localIds = new Set(cache.getSnapshot().records.map((r) => r.id));
+    const remoteIds = new Set(remoteRows.map((r) => r.id));
+    assert.deepEqual(localIds, new Set(['orig-1', recA.id, 'remote-b']));
+    assert.deepEqual(remoteIds, new Set(['orig-1', recA.id, 'remote-b']));
+    assert.equal(cache.getBaseRecords().length, 3);
+  } finally {
+    engine.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SyncEngine (interrupt recovery): dropped sync -> waiting -> remote +b & local +c -> resync = orig + a + b + c', async () => {
+  const dir = makeTempDir();
+  const fakeSafeStorage = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s) => Buffer.from(s, 'utf8'),
+    decryptStringAsync: async (b) => ({ result: b.toString('utf8'), shouldReEncrypt: false }),
+  };
+  const store = new SecureStore({ userDataDir: dir, safeStorage: fakeSafeStorage });
+  await store.saveCredentials({
+    clientId: 'c',
+    clientSecret: 's',
+    tokens: { refresh_token: 'r' },
+    userEmail: 'u@example.com',
+  });
+  store.saveSettings({ sheetId: 'sheet-int', sheetTitle: 'Test', sheetTabName: 'Ledger' });
+
+  const cache = new CacheStore({ userDataDir: dir });
+  const original = {
+    id: 'orig-1',
+    date: '2026-10-01',
+    customer_name: 'Alice',
+    item_name: 'Item O',
+    quantity: 1,
+    unit_price: 100,
+    total_price: 100,
+    notes: '',
+    updated_at: '2026-10-01T10:00:00.000Z',
+  };
+  let remoteRows = [{ ...original }];
+  let dropNextPush = false;
+
+  const fakeSheets = {
+    fetchAllRecords: async () => remoteRows.map((r) => ({ ...r })),
+    syncRecordsByMonth: async (_cfg, records) => {
+      if (dropNextPush) {
+        dropNextPush = false;
+        // Simulate worst case: +a partially landed on Sheets right before socket dropped!
+        remoteRows = records.map((r) => ({ ...r }));
+        const err = new Error('read ECONNRESET');
+        err.code = 'ECONNRESET';
+        throw err;
+      }
+      remoteRows = records.map((r) => ({ ...r }));
+    },
+  };
+
+  const engine = new SyncEngine({
+    secureStore: store,
+    cacheStore: cache,
+    sheetsService: fakeSheets,
+    retryIntervalMs: 60000,
+    baseBackoffMs: 60000,
+  });
+
+  try {
+    // Establish original
+    await engine.syncNow();
+    assert.equal(cache.getBaseRecords().length, 1);
+
+    // Local adds +a
+    const recA = cache.addRecord({
+      id: 'local-a',
+      date: '2026-10-02',
+      customer_name: 'Bob',
+      item_name: 'Item A',
+      quantity: 1,
+      unit_price: 50,
+    });
+
+    // Sync attempt drops mid-flight (ECONNRESET) even after +a reached Sheets!
+    dropNextPush = true;
+    const droppedStatus = await engine.syncNow();
+    assert.equal(droppedStatus.status, 'waiting');
+    assert.equal(droppedStatus.pendingCount, 1);
+    assert.ok(droppedStatus.retryInSeconds > 0);
+    // baseRecords MUST stay at original (length 1) until sync succeeds cleanly!
+    assert.equal(cache.getBaseRecords().length, 1);
+
+    // Meanwhile Sheets adds +b
+    remoteRows.push({
+      id: 'remote-b',
+      date: '2026-10-03',
+      customer_name: 'Cara',
+      item_name: 'Item B',
+      quantity: 1,
+      unit_price: 80,
+      total_price: 80,
+      notes: '',
+      updated_at: '2026-10-03T12:00:00.000Z',
+    });
+
+    // FileBase adds +c locally before resync
+    const recC = cache.addRecord({
+      id: 'local-c',
+      date: '2026-10-04',
+      customer_name: 'Dan',
+      item_name: 'Item C',
+      quantity: 1,
+      unit_price: 120,
+    });
+
+    // Retry sync -> MUST merge cleanly to original + a + b + c with ZERO duplicates!
+    const recovered = await engine.syncNow({ forceRetryErrors: true });
+    assert.equal(recovered.status, 'synced');
+    assert.equal(recovered.pendingCount, 0);
+
+    const localIds = cache.getSnapshot().records.map((r) => r.id);
+    const remoteIds = remoteRows.map((r) => r.id);
+    assert.equal(localIds.length, 4);
+    assert.equal(remoteIds.length, 4);
+    assert.deepEqual(new Set(localIds), new Set(['orig-1', recA.id, 'remote-b', recC.id]));
+    assert.deepEqual(new Set(remoteIds), new Set(['orig-1', recA.id, 'remote-b', recC.id]));
+  } finally {
+    engine.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('threeWayMergeRecords: handles remote edit, remote delete, and timestamp conflict', () => {
+  const base = [
+    { id: '1', date: '2026-10-01', customer_name: 'A', item_name: 'X', quantity: 1, unit_price: 10, total_price: 10, notes: '', updated_at: '2026-10-01T00:00:00Z' },
+    { id: '2', date: '2026-10-01', customer_name: 'B', item_name: 'Y', quantity: 1, unit_price: 20, total_price: 20, notes: '', updated_at: '2026-10-01T00:00:00Z' },
+    { id: '3', date: '2026-10-01', customer_name: 'C', item_name: 'Z', quantity: 1, unit_price: 30, total_price: 30, notes: '', updated_at: '2026-10-01T00:00:00Z' },
+  ];
+  const local = [
+    base[0], // unchanged locally; edited remotely -> take remote
+    base[1], // unchanged locally; deleted remotely -> drop
+    { ...base[2], unit_price: 35, total_price: 35, updated_at: '2026-10-02T09:00:00Z' }, // conflict, older
+  ];
+  const remote = [
+    { ...base[0], unit_price: 15, total_price: 15, updated_at: '2026-10-02T08:00:00Z' },
+    // id '2' deleted remotely
+    { ...base[2], unit_price: 40, total_price: 40, updated_at: '2026-10-02T10:00:00Z' }, // conflict, newer wins
+  ];
+
+  const { merged, stats } = threeWayMergeRecords(base, local, remote);
+  assert.equal(merged.length, 2);
+  assert.equal(merged.find((r) => r.id === '1').unit_price, 15);
+  assert.equal(merged.find((r) => r.id === '2'), undefined);
+  assert.equal(merged.find((r) => r.id === '3').unit_price, 40);
+  assert.equal(stats.updatedFromRemote, 1);
+  assert.equal(stats.deletedFromRemote, 1);
+  assert.equal(stats.conflicts, 1);
 });
