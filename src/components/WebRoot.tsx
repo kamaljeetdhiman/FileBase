@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { MotionConfig } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { isElectronRuntime, useWebRoute } from '../lib/router';
 import { createWebBridge } from '../services/webBridge';
+import { IOS_SPRING_GENTLE } from '../utils/motion';
 import { runThemeTransition } from '../utils/themeTransition';
 import { BrandMark } from './BrandMark';
 
@@ -28,11 +29,23 @@ function loadInitialPublicTheme(): 'light' | 'dark' {
 
 function RouteFallback() {
   return (
-    <div className="fb-ambient-bg flex min-h-screen items-center justify-center text-[var(--fb-text-secondary)]">
-      <div className="flex flex-col items-center gap-3">
-        <BrandMark size={38} />
-        <span className="text-[13px] font-medium">Loading FileBase…</span>
-      </div>
+    <div className="fb-ambient-bg flex h-[100dvh] items-center justify-center text-[var(--fb-text-secondary)]">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={IOS_SPRING_GENTLE}
+        className="flex flex-col items-center gap-3.5"
+      >
+        <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--fb-glass-outer-border)] bg-[var(--fb-surface)]/80 shadow-[var(--fb-glass-shadow)] backdrop-blur-xl">
+          <BrandMark size={32} />
+        </div>
+        <div className="flex flex-col items-center gap-1.5">
+          <span className="text-[13.5px] font-semibold tracking-tight text-[var(--fb-text)]">
+            FileBase
+          </span>
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--fb-accent)]/25 border-t-[var(--fb-accent)]" />
+        </div>
+      </motion.div>
     </div>
   );
 }

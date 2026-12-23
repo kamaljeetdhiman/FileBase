@@ -334,24 +334,24 @@
 
 /* iOS dark-mode translucent glass popover / dropdown surface */
 .fb-ios-popover {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
   border-radius: 14px;
-  border: 1px solid rgba(24, 42, 34, 0.1);
+  border: 1px solid rgba(24, 42, 34, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 18px 44px rgba(17, 34, 26, 0.14),
-    0 4px 12px rgba(17, 34, 26, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 44px rgba(17, 34, 26, 0.16),
+    0 4px 12px rgba(17, 34, 26, 0.08);
 }
 
 .dark .fb-ios-popover {
-  background: rgba(28, 28, 30, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(28, 28, 30, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 22px 54px rgba(0, 0, 0, 0.54),
-    0 6px 18px rgba(0, 0, 0, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 24px 56px rgba(0, 0, 0, 0.62),
+    0 6px 18px rgba(0, 0, 0, 0.42);
 }
 
 /* Tactile button micro-interactions (named properties only) */

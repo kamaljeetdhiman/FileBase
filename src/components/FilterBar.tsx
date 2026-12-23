@@ -79,36 +79,9 @@ export function FilterBar({
   dateGroupCount,
 }: FilterBarProps) {
   return (
-    <div className="fb-glass-toolbar flex shrink-0 flex-col border-b border-[var(--fb-border)]">
+    <div className="fb-glass-toolbar relative z-20 flex shrink-0 flex-col border-b border-[var(--fb-border)]">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-2.5 sm:px-4 sm:py-2.5">
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        {/* iOS-style frosted pill Search Input */}
-        <div className="relative w-full sm:w-[196px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            aria-label="Search by customer, item, or date"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search"
-            className="fb-ios-search-field h-8.5 w-full rounded-full pl-8.5 pr-8 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                onSearchChange('');
-                searchInputRef.current?.focus();
-              }}
-              className="fb-focus absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--fb-text-muted)]/22 text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-text-muted)]/35 hover:text-[var(--fb-text)]"
-            >
-              <X className="h-3 w-3 stroke-[2.2]" />
-            </button>
-          )}
-        </div>
-
+      <div className="flex flex-wrap items-center gap-2">
         {/* Date Range Pills */}
         <div
           role="group"
@@ -174,7 +147,7 @@ export function FilterBar({
           <button
             type="button"
             onClick={onResetFilters}
-            className="fb-focus flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)]"
+            className="fb-focus flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-[var(--fb-accent)] hover:bg-[var(--fb-accent-soft)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset</span>
@@ -182,8 +155,27 @@ export function FilterBar({
         )}
       </div>
 
-      {/* Right: View toggle + Actions */}
-      <div className="flex shrink-0 items-center gap-2">
+      {/* Right: Expand → View toggle megapill → Search (far right) */}
+      <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
+        {viewMode !== 'flat' && dateGroupCount > 0 && (
+          <motion.button
+            type="button"
+            whileTap={IOS_TAP_SCALE}
+            onClick={onToggleExpandAllGroups}
+            title={allGroupsExpanded ? 'Collapse all date groups' : 'Expand all date groups'}
+            className="fb-glass-pill fb-focus flex h-8.5 items-center gap-1.5 rounded-full border border-[var(--fb-glass-outer-border)] px-3 text-[12px] font-medium text-[var(--fb-text-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--fb-border-strong)] hover:bg-[var(--fb-surface)] hover:text-[var(--fb-text)]"
+          >
+            {allGroupsExpanded ? (
+              <ChevronsDownUp className="h-3.5 w-3.5 stroke-[1.75]" />
+            ) : (
+              <ChevronsUpDown className="h-3.5 w-3.5 stroke-[1.75]" />
+            )}
+            <span className="hidden 2xl:inline">
+              {allGroupsExpanded ? 'Collapse' : 'Expand'}
+            </span>
+          </motion.button>
+        )}
+
         <div
           role="group"
           aria-label="Row grouping"
@@ -227,24 +219,32 @@ export function FilterBar({
           })}
         </div>
 
-        {viewMode !== 'flat' && dateGroupCount > 0 && (
-          <motion.button
-            type="button"
-            whileTap={IOS_TAP_SCALE}
-            onClick={onToggleExpandAllGroups}
-            title={allGroupsExpanded ? 'Collapse all date groups' : 'Expand all date groups'}
-            className="fb-glass-pill fb-focus flex h-8.5 items-center gap-1.5 rounded-full border border-[var(--fb-glass-outer-border)] px-3 text-[12px] font-medium text-[var(--fb-text-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--fb-border-strong)] hover:bg-[var(--fb-surface)] hover:text-[var(--fb-text)]"
-          >
-            {allGroupsExpanded ? (
-              <ChevronsDownUp className="h-3.5 w-3.5 stroke-[1.75]" />
-            ) : (
-              <ChevronsUpDown className="h-3.5 w-3.5 stroke-[1.75]" />
-            )}
-            <span className="hidden 2xl:inline">
-              {allGroupsExpanded ? 'Collapse' : 'Expand'}
-            </span>
-          </motion.button>
-        )}
+        {/* iOS-style frosted pill Search Input (far right) */}
+        <div className="relative w-full sm:w-[196px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            aria-label="Search by customer, item, or date"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search"
+            className="fb-ios-search-field h-8.5 w-full rounded-full pl-8.5 pr-8 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                onSearchChange('');
+                searchInputRef.current?.focus();
+              }}
+              className="fb-focus absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--fb-text-muted)]/22 text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-text-muted)]/35 hover:text-[var(--fb-text)]"
+            >
+              <X className="h-3 w-3 stroke-[2.2]" />
+            </button>
+          )}
+        </div>
       </div>
       </div>
 

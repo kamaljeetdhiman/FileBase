@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpDown,
   BarChart3,
+  Calendar,
+  Check,
+  ChevronDown,
   ChevronRight,
   Trash2,
   TrendingDown,
@@ -14,6 +18,150 @@ import {
   formatQuantity,
   roundMoney,
 } from '../utils/format';
+import {
+  IOS_DROPDOWN_EXIT,
+  IOS_SPRING_DROPDOWN,
+  IOS_TAP_SCALE,
+} from '../utils/motion';
+
+function YearDropdown({
+  years,
+  value,
+  onChange,
+}: {
+  years: string[];
+  value: string;
+  onChange: (year: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const options = useMemo(() => ['all', ...years], [years]);
+
+  useEffect(() => {
+    if (!open) return;
+    const idx = Math.max(0, options.indexOf(value));
+    setActiveIndex(idx);
+    const onPointerDown = (e: PointerEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, options, value]);
+
+  const handleSelect = (yr: string) => {
+    onChange(yr);
+    window.setTimeout(() => setOpen(false), 55);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!open) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % options.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev - 1 + options.length) % options.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = options[activeIndex];
+      if (target !== undefined) handleSelect(target);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={wrapperRef} className="relative" onKeyDown={handleKeyDown}>
+      <motion.button
+        id="monthly-year-filter"
+        type="button"
+        whileTap={IOS_TAP_SCALE}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Filter by year"
+        onClick={() => setOpen((prev) => !prev)}
+        className={`fb-ios-search-field fb-focus flex h-8.5 min-w-[118px] items-center justify-between gap-2 rounded-full pl-3.5 pr-2.5 text-[12.5px] font-medium ${
+          value !== 'all' ? 'text-[var(--fb-accent)]' : 'text-[var(--fb-text)]'
+        }`}
+      >
+        <span className="truncate tabular-nums">
+          {value === 'all' ? 'All Years' : value}
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-[var(--fb-text-muted)] transition-transform duration-200 ${
+            open ? 'rotate-180 text-[var(--fb-accent)]' : ''
+          }`}
+        />
+      </motion.button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: IOS_SPRING_DROPDOWN }}
+            exit={{ opacity: 0, scale: 0.92, y: -4, transition: IOS_DROPDOWN_EXIT }}
+            style={{ transformOrigin: 'top right' }}
+            role="listbox"
+            aria-label="Years"
+            className="fb-ios-popover absolute right-0 top-[calc(100%+6px)] z-[60] flex w-[156px] flex-col overflow-hidden p-1.5"
+          >
+            {options.map((yr, idx) => {
+              const isAll = yr === 'all';
+              const selected = value === yr;
+              const isFocused = idx === activeIndex;
+              return (
+                <div key={yr}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onMouseMove={() => {
+                      if (activeIndex !== idx) setActiveIndex(idx);
+                    }}
+                    onClick={() => handleSelect(yr)}
+                    className={`fb-focus flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] font-medium tabular-nums transition-colors duration-100 active:scale-[0.985] ${
+                      selected
+                        ? 'bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]'
+                        : isFocused
+                          ? 'bg-black/[0.05] text-[var(--fb-text)] dark:bg-white/[0.08]'
+                          : 'text-[var(--fb-text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                      {selected ? (
+                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                      ) : isAll ? (
+                        <Calendar className="h-3.5 w-3.5 text-[var(--fb-text-muted)]" />
+                      ) : null}
+                    </span>
+                    <span className="truncate">{isAll ? 'All Years' : yr}</span>
+                  </button>
+                  {isAll && options.length > 1 && (
+                    <div
+                      className="mx-2 my-1 h-[0.5px] bg-black/[0.08] dark:bg-white/[0.1]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 type SortKey = 'monthKey' | 'totalTransactions' | 'uniqueCustomers' | 'totalQuantity' | 'avgBill' | 'totalAmount';
 
@@ -120,7 +268,7 @@ export function MonthlySummaryView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Header Toolbar */}
-      <div className="fb-glass-toolbar flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--fb-border)] px-4 py-3">
+      <div className="fb-glass-toolbar relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--fb-border)] px-4 py-3">
         <div>
           <h2 className="text-[15.5px] font-bold text-[var(--fb-text)]">
             Month-wise Sales
@@ -137,19 +285,11 @@ export function MonthlySummaryView({
           >
             Year:
           </label>
-          <select
-            id="monthly-year-filter"
+          <YearDropdown
+            years={years}
             value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
-            className="fb-input h-8 rounded-md border border-[var(--fb-border-strong)] bg-[var(--fb-surface-muted)] px-2.5 text-[12.5px] font-semibold text-[var(--fb-text)] focus:bg-[var(--fb-surface)]"
-          >
-            <option value="all">All Years</option>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
+            onChange={setSelectedYear}
+          />
         </div>
       </div>
 

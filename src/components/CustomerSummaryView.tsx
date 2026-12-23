@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   ArrowUpRight,
@@ -9,6 +9,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import type { CurrencyCode, CustomerSummaryRow } from '../types';
 import { formatCurrency, formatDisplayDate, formatQuantity, roundMoney } from '../utils/format';
@@ -42,6 +43,7 @@ export function CustomerSummaryView({
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('totalAmount');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -120,8 +122,8 @@ export function CustomerSummaryView({
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="hidden items-center gap-4 rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-3 py-1.5 text-[12.5px] md:flex">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="fb-glass-pill hidden items-center gap-4 rounded-full border border-[var(--fb-glass-outer-border)] px-3.5 py-1.5 text-[12.5px] md:flex">
             <span>
               <span className="text-[var(--fb-text-muted)]">Customers:</span>{' '}
               <strong className="tabular-nums text-[var(--fb-text)]">{filtered.length}</strong>
@@ -140,16 +142,30 @@ export function CustomerSummaryView({
             </span>
           </div>
 
-          <div className="relative w-[220px]">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
+          <div className="relative w-full sm:w-[210px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fb-text-muted)]" />
             <input
+              ref={searchInputRef}
               type="text"
               aria-label="Filter customers"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find name or address..."
-              className="fb-input h-8 w-full rounded-md border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] pl-8 pr-2.5 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)] focus:bg-[var(--fb-surface)]"
+              placeholder="Search"
+              className="fb-ios-search-field h-8.5 w-full rounded-full pl-8.5 pr-8 text-[13px] text-[var(--fb-text)] placeholder:text-[var(--fb-text-muted)]"
             />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                className="fb-focus absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--fb-text-muted)]/22 text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-text-muted)]/35 hover:text-[var(--fb-text)]"
+              >
+                <X className="h-3 w-3 stroke-[2.2]" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -221,13 +237,13 @@ export function CustomerSummaryView({
                         {customer.customerName}
                       </span>
                       {customer.address && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--fb-text-secondary)]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--fb-border)] bg-[var(--fb-surface-muted)]/85 px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--fb-text-secondary)] backdrop-blur-sm">
                           <MapPin className="h-3 w-3 shrink-0 text-[var(--fb-accent)]" />
                           <span className="max-w-[180px] truncate">{customer.address}</span>
                         </span>
                       )}
                       {customer.referencePerson && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)]/70 px-2 py-0.5 text-[11px] font-medium text-[var(--fb-accent)]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--fb-accent)]">
                           <UserCheck className="h-3 w-3 shrink-0" />
                           <span className="max-w-[150px] truncate">Ref: {customer.referencePerson}</span>
                         </span>
@@ -259,7 +275,7 @@ export function CustomerSummaryView({
                             customer.pendingDate || customer.lastTransactionDate,
                           );
                         }}
-                        className="fb-focus inline-flex items-center gap-1 rounded border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--fb-warn)] hover:opacity-85"
+                        className="fb-focus inline-flex items-center gap-1 rounded-full border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--fb-warn)] backdrop-blur-sm transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.96]"
                       >
                         <span>{formatCurrency(customer.pendingAmount, currency)}</span>
                         <ArrowUpRight className="h-3 w-3 shrink-0" />
@@ -272,7 +288,7 @@ export function CustomerSummaryView({
                           e.stopPropagation();
                           onJumpToTransaction(customer.customerName, customer.pendingDate!);
                         }}
-                        className="fb-focus inline-flex items-center gap-1 rounded border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--fb-warn)] hover:opacity-85"
+                        className="fb-focus inline-flex items-center gap-1 rounded-full border border-[var(--fb-warn-border)] bg-[var(--fb-warn-soft)] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--fb-warn)] backdrop-blur-sm transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.96]"
                       >
                         <span>Pending</span>
                         <ArrowUpRight className="h-3 w-3 shrink-0" />
@@ -297,7 +313,7 @@ export function CustomerSummaryView({
                             customer.extraDate || customer.lastTransactionDate,
                           );
                         }}
-                        className="fb-focus inline-flex items-center gap-1 rounded border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--fb-accent)] hover:opacity-85"
+                        className="fb-focus inline-flex items-center gap-1 rounded-full border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--fb-accent)] backdrop-blur-sm transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.96]"
                       >
                         <span>{formatCurrency(customer.extraAmount, currency)}</span>
                         <ArrowUpRight className="h-3 w-3 shrink-0" />
@@ -321,7 +337,7 @@ export function CustomerSummaryView({
                           e.stopPropagation();
                           onEditCustomer(customer.customerName);
                         }}
-                        className="fb-focus rounded p-1 text-[var(--fb-text-muted)] hover:bg-[var(--fb-surface-active)] hover:text-[var(--fb-accent)]"
+                        className="fb-focus rounded-full p-1.5 text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-surface-active)] hover:text-[var(--fb-accent)]"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -333,7 +349,7 @@ export function CustomerSummaryView({
                           e.stopPropagation();
                           onDeleteCustomer(customer.customerName);
                         }}
-                        className="fb-focus rounded p-1 text-[var(--fb-text-muted)] hover:bg-[var(--fb-danger-soft)] hover:text-[var(--fb-danger)]"
+                        className="fb-focus rounded-full p-1.5 text-[var(--fb-text-muted)] transition-colors hover:bg-[var(--fb-danger-soft)] hover:text-[var(--fb-danger)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

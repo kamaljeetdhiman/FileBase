@@ -40,7 +40,7 @@ export function CustomerDropdown({ customers, value, onChange }: CustomerDropdow
       return;
     }
     const raf = requestAnimationFrame(() => searchRef.current?.focus());
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
@@ -50,11 +50,11 @@ export function CustomerDropdown({ customers, value, onChange }: CustomerDropdow
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
       cancelAnimationFrame(raf);
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
@@ -125,7 +125,7 @@ export function CustomerDropdown({ customers, value, onChange }: CustomerDropdow
             animate={{ opacity: 1, scale: 1, y: 0, transition: IOS_SPRING_DROPDOWN }}
             exit={{ opacity: 0, scale: 0.92, y: -4, transition: IOS_DROPDOWN_EXIT }}
             style={{ transformOrigin: 'top left' }}
-            className="fb-ios-popover absolute left-0 top-[calc(100%+6px)] z-40 flex w-[252px] flex-col overflow-hidden p-1.5"
+            className="fb-ios-popover absolute left-0 top-[calc(100%+6px)] z-[60] flex w-[252px] flex-col overflow-hidden p-1.5"
           >
             {customers.length >= 6 && (
               <div className="relative mb-1.5 px-0.5 pt-0.5">

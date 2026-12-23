@@ -56,6 +56,15 @@ function webHeadPlugin(): Plugin {
       return withViewport.replace(
         '<html lang="en">',
         '<html lang="en" class="dark">',
+      ).replace(
+        '</head>',
+        [
+          '    <style>',
+          '      html, body { margin: 0; background-color: #131718; color: #e7eceb; }',
+          '      html:not(.dark), html:not(.dark) body { background-color: #f4f6f5; color: #16211c; }',
+          '    </style>',
+          '  </head>',
+        ].join('\n'),
       );
     },
   };
