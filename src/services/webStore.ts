@@ -27,12 +27,18 @@ export interface WebPendingAction {
   createdAt: string;
 }
 
+export interface WebHeaderHints {
+  locations: string[];
+  references: string[];
+}
+
 export interface WebPersistedState {
   settings: Omit<AppSettings, 'sheetUrl'>;
   auth: WebAuthData;
   records: LedgerRecord[];
   baseRecords: LedgerRecord[] | null;
   customerProfiles: Record<string, CustomerProfile>;
+  headerHints?: WebHeaderHints;
   pendingQueue: WebPendingAction[];
   lastSyncedAt: string | null;
   lastError: string | null;
@@ -88,6 +94,17 @@ export function loadWebState(): WebPersistedState {
         parsed.customerProfiles && typeof parsed.customerProfiles === 'object'
           ? parsed.customerProfiles
           : {},
+      headerHints:
+        parsed.headerHints && typeof parsed.headerHints === 'object'
+          ? {
+              locations: Array.isArray(parsed.headerHints.locations)
+                ? parsed.headerHints.locations
+                : [],
+              references: Array.isArray(parsed.headerHints.references)
+                ? parsed.headerHints.references
+                : [],
+            }
+          : { locations: [], references: [] },
       pendingQueue: Array.isArray(parsed.pendingQueue) ? parsed.pendingQueue : [],
       lastSyncedAt: parsed.lastSyncedAt || null,
       lastError: parsed.lastError || null,

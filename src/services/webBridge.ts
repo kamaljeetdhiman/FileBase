@@ -768,6 +768,69 @@ export function createWebBridge(): FileBaseBridge {
 
     async upsertCustomerProfile(payload) {
       const profile = upsertProfileLocal(payload);
+
+      // Mirror desktop cacheStore.learnAndReclassifyTerm:
+      // when user swaps Address <-> Reference Person and keeps "Apply to all" checked,
+      // retroactively reclassify every matching customer profile and remember the hint.
+      let reclassifiedCount = 0;
+      if (Array.isArray(payload.learnTerms) && payload.learnTerms.length > 0) {
+        if (!state.headerHints || typeof state.headerHints !== 'object') {
+          state.headerHints = { locations: [], references: [] };
+        }
+        const locs = new Set((state.headerHints.locations || []).map((s) => String(s).toLowerCase()));
+        const refs = new Set((state.headerHints.references || []).map((s) => String(s).toLowerCase()));
+        const nowIso = new Date().toISOString();
+
+        for (const item of payload.learnTerms) {
+          const clean = String(item?.term || '').trim();
+          const norm = clean.toLowerCase();
+          if (!norm || (item.targetKind !== 'address' && item.targetKind !== 'reference')) {
+            continue;
+          }
+          if (item.targetKind === 'address') {
+            locs.add(norm);
+            refs.delete(norm);
+          } else {
+            refs.add(norm);
+            locs.delete(norm);
+          }
+
+          for (const key of Object.keys(state.customerProfiles)) {
+            const p = state.customerProfiles[key];
+            if (!p) continue;
+            if (
+              item.targetKind === 'address' &&
+              String(p.referencePerson || '').trim().toLowerCase() === norm
+            ) {
+              const val = String(p.referencePerson).trim();
+              const prevAddr = String(p.address || '').trim();
+              p.referencePerson = prevAddr && prevAddr.toLowerCase() !== norm ? prevAddr : '';
+              p.address = val;
+              p.updated_at = nowIso;
+              reclassifiedCount += 1;
+            } else if (
+              item.targetKind === 'reference' &&
+              String(p.address || '').trim().toLowerCase() === norm
+            ) {
+              const val = String(p.address).trim();
+              const prevRef = String(p.referencePerson || '').trim();
+              p.address = prevRef && prevRef.toLowerCase() !== norm ? prevRef : '';
+              p.referencePerson = val;
+              p.updated_at = nowIso;
+              reclassifiedCount += 1;
+            }
+          }
+        }
+
+        state.headerHints = {
+          locations: Array.from(locs),
+          references: Array.from(refs),
+        };
+      }
+
+      persist();
+      const snapshot = toLedgerSnapshot(state);
+      emitLedger();
       state.pendingQueue.push({
         id: makeId(),
         type: 'customers_sync',
@@ -776,7 +839,7 @@ export function createWebBridge(): FileBaseBridge {
         createdAt: new Date().toISOString(),
       });
       enqueueSync();
-      return { profile, reclassifiedCount: 0, ledger: toLedgerSnapshot(state) };
+      return { profile, reclassifiedCount, ledger: snapshot };
     },
 
     async exportCsvBackup() {
