@@ -285,6 +285,7 @@ export function createWebBridge(): FileBaseBridge {
         state.lastError = null;
         backoffAttempt = 0;
         syncStateKind = 'synced';
+        inFlightSync = null;
         persist();
         emitLedger();
         emitStatus();
@@ -292,6 +293,7 @@ export function createWebBridge(): FileBaseBridge {
         const apiErr = err as SheetApiError;
         const msg = apiErr?.message || 'Sync interrupted.';
         state.lastError = msg;
+        inFlightSync = null;
         if (apiErr?.status === 401 || apiErr?.code === 'NOT_AUTHENTICATED') {
           syncStateKind = 'auth_required';
           state.auth.accessToken = null;
