@@ -328,6 +328,28 @@ export async function fetchUserEmailWeb(accessToken: string): Promise<string | n
   }
 }
 
+/**
+ * Finds an existing "Business Ledger" spreadsheet already created by FileBase
+ * in the user's Google Drive so desktop, mobile, and web always share ONE sheet
+ * instead of creating duplicates on every new device.
+ */
+export async function findExistingLedgerSheetWeb(
+  accessToken: string,
+  title = DEFAULT_SHEET_TITLE,
+): Promise<{ spreadsheetId: string; sheetTitle: string; sheetTabName: string; numericSheetId: number } | null> {
+  const safeTitle = String(title || DEFAULT_SHEET_TITLE).trim().replace(/'/g, "\\'");
+  const q = `mimeType = 'application/vnd.google-apps.spreadsheet' and name = '${safeTitle}' and trashed = false`;
+  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=10`;
+  try {
+    const list = await apiFetch<{ files?: Array<{ id: string; name: string }> }>(url, accessToken);
+    const hit = list.files?.[0];
+    if (!hit?.id) return null;
+    return await connectExistingSheetWeb(accessToken, hit.id);
+  } catch {
+    return null;
+  }
+}
+
 export async function createLedgerSheetWeb(
   accessToken: string,
   title = DEFAULT_SHEET_TITLE,

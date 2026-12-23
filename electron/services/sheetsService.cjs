@@ -253,6 +253,30 @@ class SheetsService {
   }
 
   /**
+   * Finds an existing "Business Ledger" spreadsheet already created by FileBase
+   * in the user's Google Drive so desktop, mobile, and web always share ONE sheet.
+   */
+  async findExistingLedgerSheet(title = DEFAULT_SHEET_TITLE) {
+    try {
+      const auth = await this.authService.getAuthorizedClient();
+      const drive = google.drive({ version: 'v3', auth });
+      const safeTitle = String(title || DEFAULT_SHEET_TITLE).trim().replace(/'/g, "\\'");
+      const q = `mimeType = 'application/vnd.google-apps.spreadsheet' and name = '${safeTitle}' and trashed = false`;
+      const res = await drive.files.list({
+        q,
+        fields: 'files(id, name, modifiedTime)',
+        orderBy: 'modifiedTime desc',
+        pageSize: 10,
+      });
+      const hit = res.data?.files?.[0];
+      if (!hit?.id) return null;
+      return await this.connectExistingSheet(hit.id);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Creates a brand-new formatted "Business Ledger" Google Sheet with Columns A–I.
    */
   async createLedgerSheet(title = DEFAULT_SHEET_TITLE) {

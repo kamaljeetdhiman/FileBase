@@ -25,6 +25,7 @@ import {
   connectExistingSheetWeb,
   createLedgerSheetWeb,
   fetchUserEmailWeb,
+  findExistingLedgerSheetWeb,
   pullAllFromSheetWeb,
   pushAllToSheetWeb,
   type SheetApiError,
@@ -394,18 +395,27 @@ export function createWebBridge(): FileBaseBridge {
     state.auth.tokenExpiresAt = Date.now() + expiresIn * 1000;
     state.auth.userEmail = await fetchUserEmailWeb(accessToken);
 
-    if (pending?.autoCreateSheet && !state.settings.sheetId) {
+    if (!state.settings.sheetId) {
       try {
-        const created = await createLedgerSheetWeb(
-          accessToken,
-          pending.sheetTitle || DEFAULT_SHEET_TITLE,
-        );
-        state.settings.sheetId = created.spreadsheetId;
-        state.settings.sheetTitle = created.sheetTitle;
-        state.settings.sheetTabName = created.sheetTabName;
-        state.settings.numericSheetId = created.numericSheetId;
+        const targetTitle = pending?.sheetTitle || DEFAULT_SHEET_TITLE;
+        // Always reuse an existing "Business Ledger" sheet in Drive first
+        // so PC, mobile, and tablet share the EXACT same sheet instead of creating duplicates!
+        const existing = await findExistingLedgerSheetWeb(accessToken, targetTitle);
+        if (existing) {
+          state.settings.sheetId = existing.spreadsheetId;
+          state.settings.sheetTitle = existing.sheetTitle;
+          state.settings.sheetTabName = existing.sheetTabName;
+          state.settings.numericSheetId = existing.numericSheetId;
+        } else if (pending?.autoCreateSheet) {
+          const created = await createLedgerSheetWeb(accessToken, targetTitle);
+          state.settings.sheetId = created.spreadsheetId;
+          state.settings.sheetTitle = created.sheetTitle;
+          state.settings.sheetTabName = created.sheetTabName;
+          state.settings.numericSheetId = created.numericSheetId;
+        }
       } catch (err) {
-        state.lastError = err instanceof Error ? err.message : 'Could not create Business Ledger sheet.';
+        state.lastError =
+          err instanceof Error ? err.message : 'Could not connect or create Business Ledger sheet.';
       }
     }
 

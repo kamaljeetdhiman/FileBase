@@ -207,23 +207,38 @@ function registerIpcHandlers() {
     let pub = await authService.signIn({ mode, allowDriveEdit });
     let createdSheet = null;
 
-    // On Sign Up with Drive permission checked, automatically create a formatted Google Sheet in the user's Drive
-    if (autoCreateSheet && allowDriveEdit && !pub.settings.sheetId) {
+    // Always look for an existing "Business Ledger" sheet in Drive first so every
+    // device (PC, mobile, web) automatically shares ONE sheet instead of duplicating!
+    if (!pub.settings.sheetId) {
       try {
-        const created = await sheetsService.createLedgerSheet(opts.sheetTitle || 'Business Ledger');
-        secureStore.saveSettings({
-          sheetId: created.sheetId,
-          sheetTitle: created.sheetTitle,
-          sheetTabName: created.sheetTabName,
-          numericSheetId: created.numericSheetId,
-          onboardingDismissed: true,
-        });
-        cacheStore.setSheetId(created.sheetId, { clearRecords: false });
-        cacheStore.markSynced();
-        createdSheet = created;
-        pub = await secureStore.getPublicState();
+        const targetTitle = opts.sheetTitle || 'Business Ledger';
+        const existing = await sheetsService.findExistingLedgerSheet(targetTitle);
+        if (existing) {
+          secureStore.saveSettings({
+            sheetId: existing.sheetId,
+            sheetTitle: existing.sheetTitle,
+            sheetTabName: existing.sheetTabName,
+            numericSheetId: existing.numericSheetId,
+            onboardingDismissed: true,
+          });
+          cacheStore.setSheetId(existing.sheetId, { clearRecords: false });
+          pub = await secureStore.getPublicState();
+        } else if (autoCreateSheet && allowDriveEdit) {
+          const created = await sheetsService.createLedgerSheet(targetTitle);
+          secureStore.saveSettings({
+            sheetId: created.sheetId,
+            sheetTitle: created.sheetTitle,
+            sheetTabName: created.sheetTabName,
+            numericSheetId: created.numericSheetId,
+            onboardingDismissed: true,
+          });
+          cacheStore.setSheetId(created.sheetId, { clearRecords: false });
+          cacheStore.markSynced();
+          createdSheet = created;
+          pub = await secureStore.getPublicState();
+        }
       } catch (err) {
-        console.error('[FileBase] Auto-create sheet during sign-up failed:', err);
+        console.error('[FileBase] Auto-connect/create sheet during sign-in failed:', err);
       }
     }
 
