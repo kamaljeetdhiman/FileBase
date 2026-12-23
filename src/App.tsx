@@ -387,8 +387,26 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
       }
     };
 
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      const nextPath = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
+      if (
+        nextPath === '/login' ||
+        nextPath === '/signin' ||
+        nextPath === '/signup' ||
+        nextPath === '/register'
+      ) {
+        window.history.replaceState({ fbGuard: true }, '', '/app');
+        window.history.pushState({ fbApp: true }, '', '/app');
+      }
+    };
+
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, [isWeb, loading, fatalError, isAuthenticated, showAuthModal, webRoute]);
 
   const handleSignOut = async () => {

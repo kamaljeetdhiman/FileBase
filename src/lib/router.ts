@@ -26,12 +26,13 @@ export function navigateWeb(to: WebRoute, options?: { replace?: boolean }): void
   if (typeof window === 'undefined') return;
   const current = normalizeWebRoute(window.location.pathname);
   if (current === to && !options?.replace) return;
+  const nextState = { fbRoute: to };
   if (options?.replace) {
-    window.history.replaceState({}, '', to);
+    window.history.replaceState(nextState, '', to);
   } else {
-    window.history.pushState({}, '', to);
+    window.history.pushState(nextState, '', to);
   }
-  window.dispatchEvent(new PopStateEvent('popstate'));
+  window.dispatchEvent(new PopStateEvent('popstate', { state: nextState }));
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 

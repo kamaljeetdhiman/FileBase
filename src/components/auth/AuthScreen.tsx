@@ -48,9 +48,24 @@ export function AuthScreen({
       } catch {
         // Ignore storage errors
       }
+      // If a valid authenticated session already exists (e.g., bfcache restored a
+      // stale pre-login snapshot), leave the auth screen immediately via replace.
+      if (appState.auth.isAuthenticated && appState.settings.sheetId) {
+        onComplete();
+      }
     };
     const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) resetStuckAuth();
+      if (e.persisted) {
+        resetStuckAuth();
+        if (window.filebase) {
+          void window.filebase.bootstrap().then((data) => {
+            onStateChange({ settings: data.settings, auth: data.auth });
+            if (data.auth.isAuthenticated && data.settings.sheetId) {
+              onComplete();
+            }
+          });
+        }
+      }
     };
     const onPopState = () => {
       resetStuckAuth();
@@ -61,7 +76,7 @@ export function AuthScreen({
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('popstate', onPopState);
     };
-  }, []);
+  }, [appState.auth.isAuthenticated, appState.settings.sheetId, onComplete, onStateChange]);
 
   const needsSheetChoice = appState.auth.isAuthenticated && !appState.settings.sheetId;
 

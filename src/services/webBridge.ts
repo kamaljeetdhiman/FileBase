@@ -400,7 +400,10 @@ export function createWebBridge(): FileBaseBridge {
     const expiresIn = Number(params.get('expires_in')) || 3500;
     state.auth.accessToken = accessToken;
     state.auth.tokenExpiresAt = Date.now() + expiresIn * 1000;
+    // Persist token immediately so Back/refresh during sheet lookup never loses the session
+    persist();
     state.auth.userEmail = await fetchUserEmailWeb(accessToken);
+    persist();
 
     if (!state.settings.sheetId) {
       try {
