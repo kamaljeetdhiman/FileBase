@@ -135,8 +135,8 @@ export function toPublicAppState(state: WebPersistedState): PublicAppState {
       hasBundledOAuth: Boolean(envClientId),
       hasOAuthConfig: Boolean(effectiveClientId),
       hasClientId: Boolean(effectiveClientId),
-      clientId: effectiveClientId,
-      hasClientSecret: false, // Public Web OAuth uses GIS token flow (no secret in browser)
+      clientId: '',
+      hasClientSecret: false, // Public Web OAuth uses redirect flow (no secret in browser)
       hasGeminiApiKey: Boolean(state.auth.geminiApiKey),
       isAuthenticated: authenticated,
       hasRefreshToken: false,

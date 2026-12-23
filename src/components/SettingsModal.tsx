@@ -86,19 +86,12 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { auth, settings } = appState;
 
-  const [clientId, setClientId] = useState(auth.clientId || '');
-  const [clientSecret, setClientSecret] = useState('');
-  const [showCustomOAuth, setShowCustomOAuth] = useState(false);
   const [newSheetName, setNewSheetName] = useState('Business Ledger');
   const [existingSheetInput, setExistingSheetInput] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
   const [confirmClearQueue, setConfirmClearQueue] = useState(false);
-
-  useEffect(() => {
-    setClientId(auth.clientId || '');
-  }, [auth.clientId]);
 
   useEffect(() => {
     if (!window.filebase) return;
@@ -120,29 +113,9 @@ export function SettingsModal({
     }
   };
 
-  const handleSaveCreds = () =>
-    runAction('saveCreds', async () => {
-      if (!window.filebase) return;
-      const next = await window.filebase.saveOAuthCredentials({
-        clientId,
-        clientSecret,
-      });
-      onStateChange(next);
-      setClientSecret('');
-      onNotify('success', 'OAuth credentials encrypted and saved via safeStorage.');
-    });
-
   const handleSignIn = () =>
     runAction('signIn', async () => {
       if (!window.filebase) return;
-      if (clientId.trim() && (clientSecret.trim() || !auth.hasClientId)) {
-        const saved = await window.filebase.saveOAuthCredentials({
-          clientId,
-          clientSecret,
-        });
-        onStateChange(saved);
-        setClientSecret('');
-      }
       const next = await window.filebase.signInWithGoogle();
       onStateChange(next);
       onNotify('success', `Signed in${next.auth.userEmail ? ` as ${next.auth.userEmail}` : ''}.`);
@@ -300,174 +273,51 @@ export function SettingsModal({
               </div>
             )}
 
-            {!showCustomOAuth ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]">
-                    <KeyRound className="h-4 w-4 stroke-[1.75]" />
-                  </span>
-                  <div className="min-w-0">
-                    {auth.isAuthenticated ? (
-                      <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--fb-text)]">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--fb-accent)]" />
-                        <span className="truncate">{auth.userEmail || 'Connected'}</span>
-                      </div>
-                    ) : (
-                      <div className="text-[13px] font-medium text-[var(--fb-text-secondary)]">
-                        Not signed in
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomOAuth(true)}
-                      className="fb-focus text-[11.5px] text-[var(--fb-text-muted)] hover:text-[var(--fb-accent)] hover:underline"
-                    >
-                      Advanced OAuth settings
-                    </button>
-                  </div>
-                </div>
-
-                {!auth.isAuthenticated &&
-                  (busyAction === 'signIn' ? (
-                    <button
-                      type="button"
-                      onClick={() => void window.filebase?.cancelSignIn()}
-                      className="fb-focus flex h-8 items-center gap-1.5 rounded-full bg-[var(--fb-warn-soft)] px-3 text-[12px] font-medium text-[var(--fb-warn)]"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      Cancel
-                    </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]">
+                  <KeyRound className="h-4 w-4 stroke-[1.75]" />
+                </span>
+                <div className="min-w-0">
+                  {auth.isAuthenticated ? (
+                    <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--fb-text)]">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--fb-accent)]" />
+                      <span className="truncate">{auth.userEmail || 'Connected'}</span>
+                    </div>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={() => void handleSignIn()}
-                      className="fb-ios-cta fb-focus h-8 rounded-full px-3.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
-                    >
-                      Sign in with Google
-                    </button>
-                  ))}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {!auth.isAuthenticated && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 text-[12px] text-[var(--fb-text-secondary)] dark:bg-white/[0.05]">
-                    <span>
-                      Getting <strong>Error 403</strong>? Add your Gmail under{' '}
-                      <strong>Audience → Test users</strong>.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void window.filebase?.openExternalUrl(
-                          'https://console.cloud.google.com/auth/audience',
-                        )
-                      }
-                      className="fb-focus inline-flex shrink-0 items-center gap-1 font-medium text-[var(--fb-accent)] hover:underline"
-                    >
-                      Test Users <ExternalLink className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="oauth-client-id"
-                      className="mb-1 block text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
-                    >
-                      Client ID
-                    </label>
-                    <input
-                      id="oauth-client-id"
-                      type="text"
-                      value={clientId}
-                      onChange={(e) => setClientId(e.target.value)}
-                      placeholder="12345-abc.apps.googleusercontent.com"
-                      className={`${inputClass} font-mono text-[12px]`}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="oauth-client-secret"
-                      className="mb-1 block text-[11.5px] font-medium text-[var(--fb-text-secondary)]"
-                    >
-                      Client Secret{' '}
-                      {auth.hasClientSecret && (
-                        <span className="text-[var(--fb-accent)]">(saved)</span>
-                      )}
-                    </label>
-                    <input
-                      id="oauth-client-secret"
-                      type="password"
-                      value={clientSecret}
-                      onChange={(e) => setClientSecret(e.target.value)}
-                      placeholder={
-                        auth.hasClientSecret ? 'Leave blank to keep saved' : 'GOCSPX-...'
-                      }
-                      className={`${inputClass} font-mono text-[12px]`}
-                    />
+                    <div className="text-[13px] font-medium text-[var(--fb-text-secondary)]">
+                      Not signed in
+                    </div>
+                  )}
+                  <div className="text-[11.5px] text-[var(--fb-text-muted)]">
+                    {auth.isAuthenticated
+                      ? 'Synced with your Google Drive'
+                      : 'Sign in to sync with Google Sheets'}
                   </div>
                 </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyAction !== null || !clientId.trim()}
-                      onClick={() => void handleSaveCreds()}
-                      className="fb-focus h-8 rounded-full bg-black/[0.06] px-3 text-[12px] font-medium text-[var(--fb-text)] hover:bg-black/[0.1] disabled:opacity-45 dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
-                    >
-                      Save Credentials
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void window.filebase?.openExternalUrl(
-                          'https://console.cloud.google.com/apis/credentials',
-                        )
-                      }
-                      className="fb-focus inline-flex items-center gap-1 text-[12px] font-medium text-[var(--fb-accent)] hover:underline"
-                    >
-                      Console <ExternalLink className="h-3 w-3" />
-                    </button>
-                    {auth.hasBundledOAuth && (
-                      <button
-                        type="button"
-                        onClick={() => setShowCustomOAuth(false)}
-                        className="fb-focus text-[12px] text-[var(--fb-text-muted)] hover:underline"
-                      >
-                        Hide
-                      </button>
-                    )}
-                  </div>
-
-                  {!auth.isAuthenticated &&
-                    (busyAction === 'signIn' ? (
-                      <button
-                        type="button"
-                        onClick={() => void window.filebase?.cancelSignIn()}
-                        className="fb-focus flex h-8 items-center gap-1.5 rounded-full bg-[var(--fb-warn-soft)] px-3 text-[12px] font-medium text-[var(--fb-warn)]"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                        Cancel
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={
-                          busyAction !== null ||
-                          (!clientId.trim() && !auth.hasClientId && !auth.hasBundledOAuth)
-                        }
-                        onClick={() => void handleSignIn()}
-                        className="fb-ios-cta fb-focus h-8 rounded-full px-3.5 text-[12px] font-semibold text-white disabled:opacity-45"
-                      >
-                        Sign in
-                      </button>
-                    ))}
-                </div>
               </div>
-            )}
+
+              {!auth.isAuthenticated &&
+                (busyAction === 'signIn' ? (
+                  <button
+                    type="button"
+                    onClick={() => void window.filebase?.cancelSignIn()}
+                    className="fb-focus flex h-8 items-center gap-1.5 rounded-full bg-[var(--fb-warn-soft)] px-3 text-[12px] font-medium text-[var(--fb-warn)]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    Cancel
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleSignIn()}
+                    className="fb-ios-cta fb-focus h-8 rounded-full px-3.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+                  >
+                    Sign in with Google
+                  </button>
+                ))}
+            </div>
           </div>
         </section>
 
