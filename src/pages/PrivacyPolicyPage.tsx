@@ -36,7 +36,7 @@ const SECTIONS = [
       '• Google Account Email & Basic Profile (openid, email): Used to display your signed-in account inside Settings and associate your local session.',
       '• Google Sheets (spreadsheets): Used to read, write, format, and synchronize transaction rows, monthly tabs, and customer balance details in the spreadsheet you create or connect.',
       '• Google Drive File Access (drive.file): Used solely to create a new “Business Ledger” spreadsheet when you opt in during sign-up or setup. FileBase does not browse or read unrelated files in your Drive.',
-      'We do not collect telemetry, advertising identifiers, or copies of your business transactions on any FileBase-operated server. [Add any optional analytics or crash-reporting disclosures here if enabled in the future.]',
+      'We do not collect telemetry, advertising identifiers, or copies of your business transactions on any FileBase-operated server. No analytics trackers or third-party advertising pixels are embedded in the desktop or web applications.',
     ],
   },
   {
@@ -64,7 +64,7 @@ const SECTIONS = [
     body: [
       'Desktop App (Windows): OAuth tokens and optional API keys are encrypted locally using the operating system’s credential protection (Electron safeStorage / Windows DPAPI). Ledger records are cached in a local cache.json file inside your OS user data directory for instant offline access.',
       'Web Companion: OAuth access tokens and offline cache state are stored locally in your browser’s storage on your device so you can keep working through temporary connection drops. No client secret is embedded in the web application.',
-      'All network communication with Google APIs uses encrypted HTTPS (TLS) connections. [Add additional organizational security contact details or retention policies here.]',
+      'All network communication with Google APIs uses encrypted HTTPS (TLS) connections. Because FileBase does not maintain a central database of user records, there is no server-side retention period — your data persists only as long as you keep it inside your Google Sheet and local device storage.',
     ],
   },
   {
@@ -214,7 +214,7 @@ export function PrivacyPolicyPage({ onNavigate, theme, onToggleTheme }: PrivacyP
             Privacy Policy
           </h1>
           <p className="mt-2.5 text-[14px] text-[var(--fb-text-muted)]">
-            Last updated: December 23, 2026 · Draft template ready for final legal review
+            Last updated: December 23, 2026
           </p>
         </div>
 

@@ -5,6 +5,7 @@ import {
   CalendarRange,
   CheckCircle2,
   ChevronDown,
+  Download,
   FileSpreadsheet,
   GitMerge,
   Globe,
@@ -23,6 +24,8 @@ import {
 import { BrandMark } from '../components/BrandMark';
 import { IOS_SPRING_GENTLE, IOS_SPRING_SNAPPY, IOS_TAP_SCALE } from '../utils/motion';
 import type { WebRoute } from '../lib/router';
+
+const WINDOWS_DOWNLOAD_URL = 'https://github.com/kamaljeetdhiman/FileBase/releases/latest';
 
 interface LandingPageProps {
   onNavigate: (to: WebRoute) => void;
@@ -548,14 +551,16 @@ export function LandingPage({ onNavigate, theme, onToggleTheme }: LandingPagePro
               <span>Launch Web App</span>
               <ArrowRight className="h-4 w-4" />
             </motion.button>
-            <motion.button
-              type="button"
+            <motion.a
+              href={WINDOWS_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               whileTap={IOS_TAP_SCALE}
-              onClick={() => onNavigate('/signup')}
               className="fb-focus inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-black/[0.1] bg-white/70 px-6 text-[15px] font-medium text-[var(--fb-text)] backdrop-blur-md transition-colors hover:bg-white/90 dark:border-white/[0.12] dark:bg-white/[0.06] dark:hover:bg-white/[0.1] sm:w-auto"
             >
-              <span>Get Started with Google</span>
-            </motion.button>
+              <Download className="h-4 w-4 text-[var(--fb-accent)]" />
+              <span>Download for Windows</span>
+            </motion.a>
           </motion.div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12.5px] text-[var(--fb-text-muted)]">
@@ -665,13 +670,16 @@ export function LandingPage({ onNavigate, theme, onToggleTheme }: LandingPagePro
                 <span>Launch Web App</span>
                 <ArrowRight className="h-4 w-4" />
               </motion.button>
-              <button
-                type="button"
-                onClick={() => onNavigate('/privacy')}
-                className="fb-focus inline-flex h-12 w-full items-center justify-center rounded-full px-5 text-[14px] font-medium text-[var(--fb-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--fb-text)] dark:hover:bg-white/[0.06] sm:w-auto"
+              <motion.a
+                href={WINDOWS_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                whileTap={IOS_TAP_SCALE}
+                className="fb-focus inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-black/[0.1] bg-white/70 px-6 text-[15px] font-medium text-[var(--fb-text)] backdrop-blur-md transition-colors hover:bg-white/90 dark:border-white/[0.12] dark:bg-white/[0.06] dark:hover:bg-white/[0.1] sm:w-auto"
               >
-                Privacy Policy
-              </button>
+                <Download className="h-4 w-4 text-[var(--fb-accent)]" />
+                <span>Download for Windows</span>
+              </motion.a>
             </div>
           </div>
         </section>
