@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   CheckCircle2,
@@ -15,6 +16,7 @@ import type {
   ImportTablePreview,
 } from '../types';
 import { formatCurrency, formatDisplayDate, formatQuantity } from '../utils/format';
+import { IOS_SPRING_SNAPPY } from '../utils/motion';
 import { SheetFrame } from './SheetFrame';
 
 interface ImportModalProps {
@@ -79,6 +81,8 @@ export function ImportModal({
   const [loading, setLoading] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragDepthRef = useRef(0);
 
   useEffect(() => {
     setKeySaved(hasGeminiApiKey);
@@ -154,6 +158,77 @@ export function ImportModal({
       setError(err instanceof Error ? err.message : 'Failed to open spreadsheet.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDroppedFile = async (file: File) => {
+    const bridge = window.filebase;
+    if (!bridge) return;
+    const ext = file.name.toLowerCase().split('.').pop() || '';
+    if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+      setError('Unsupported file type. Please drop an Excel (.xlsx / .xls) or CSV (.csv) file.');
+      return;
+    }
+    setError(null);
+    setAiNote(null);
+    setLoading(true);
+    try {
+      if (bridge.importDroppedFile) {
+        const res = await bridge.importDroppedFile(file);
+        applyTable(res);
+      } else if (bridge.getDroppedFilePath) {
+        const droppedPath = bridge.getDroppedFilePath(file);
+        if (!droppedPath) {
+          throw new Error('Could not read the dropped file path. Use Browse Spreadsheet instead.');
+        }
+        const res = await bridge.loadImportSheet({ filePath: droppedPath, sheetName: '' });
+        applyTable(res);
+      } else {
+        throw new Error('Drag and drop is unavailable. Click Browse Spreadsheet instead.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to read dropped spreadsheet.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const hasDraggedFiles = (e: React.DragEvent) =>
+    Array.from(e.dataTransfer?.types || []).includes('Files');
+
+  const onDragEnter = (e: React.DragEvent) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  };
+
+  const onDragOver = (e: React.DragEvent) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const onDragLeave = (e: React.DragEvent) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDragging(false);
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file && !loading && !aiBusy) {
+      void handleDroppedFile(file);
     }
   };
 
@@ -290,7 +365,40 @@ export function ImportModal({
       </div>
 
       {/* Body */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+      <div
+        className="relative min-h-0 flex-1 overflow-y-auto px-5 py-4"
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
+        {/* Full-body frosted drop overlay when replacing an already-loaded file */}
+        <AnimatePresence>
+          {isDragging && preview && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={IOS_SPRING_SNAPPY}
+              className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--fb-accent)] bg-[var(--fb-glass-bg-strong)]/92 text-center backdrop-blur-md"
+            >
+              <motion.div
+                animate={{ y: [0, -6, 0] }}
+                transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+                className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]"
+              >
+                <Upload className="h-6 w-6" />
+              </motion.div>
+              <div className="text-[16px] font-semibold text-[var(--fb-text)]">
+                Drop to load new spreadsheet
+              </div>
+              <div className="mt-1 text-[12.5px] text-[var(--fb-text-muted)]">
+                Supports .xlsx, .xls, and .csv files
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {error && (
           <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--fb-danger-border)] bg-[var(--fb-danger-soft)] px-3.5 py-2.5 text-[13px] text-[var(--fb-danger)]">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -306,27 +414,45 @@ export function ImportModal({
         )}
 
         {!preview ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/[0.14] bg-black/[0.025] px-6 py-12 text-center dark:border-white/[0.14] dark:bg-white/[0.03]">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]">
-              <Upload className="h-5 w-5" />
-            </div>
-              <h3 className="text-[15px] font-semibold text-[var(--fb-text)]">
-                Choose an Excel (.xlsx / .xls) or CSV file
-              </h3>
-              <p className="mt-1 max-w-lg text-[13px] text-[var(--fb-text-secondary)]">
-                Handles title banners above headers, merged cells, grouped bills, <code className="rounded bg-[var(--fb-surface)] px-1 text-[12px]">₹1,20,000/-</code>, <code className="rounded bg-[var(--fb-surface)] px-1 text-[12px]">10 pcs</code>, Excel dates, Tally/Vyapar exports, and skips Total rows automatically.
-              </p>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void pickFile()}
-                className="fb-ios-cta fb-focus mt-5 flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-60"
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>{loading ? 'Analyzing file...' : 'Browse Spreadsheet'}</span>
-              </button>
-            </div>
-          ) : (
+          <motion.div
+            animate={{
+              scale: isDragging ? 1.015 : 1,
+            }}
+            transition={IOS_SPRING_SNAPPY}
+            className={`relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors duration-200 ${
+              isDragging
+                ? 'border-[var(--fb-accent)] bg-[var(--fb-accent-soft)]/70 shadow-[0_0_0_6px_var(--fb-accent-soft)]'
+                : 'border-black/[0.14] bg-black/[0.025] hover:border-[var(--fb-accent-border)] hover:bg-[var(--fb-accent-soft)]/25 dark:border-white/[0.14] dark:bg-white/[0.03]'
+            }`}
+          >
+            <motion.div
+              animate={isDragging ? { y: -6, scale: 1.1 } : { y: 0, scale: 1 }}
+              transition={IOS_SPRING_SNAPPY}
+              className="mb-3.5 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--fb-accent-soft)] text-[var(--fb-accent)]"
+            >
+              <Upload className="h-6 w-6" />
+            </motion.div>
+            <h3 className="text-[15.5px] font-semibold text-[var(--fb-text)]">
+              {isDragging
+                ? 'Release to analyze spreadsheet'
+                : 'Drag & drop your Excel or CSV file here'}
+            </h3>
+            <p className="mt-1.5 max-w-lg text-[13px] text-[var(--fb-text-secondary)]">
+              {isDragging
+                ? 'Auto-detecting monthly tabs, visits, balances, and notes…'
+                : 'Handles multi-tab clinic registers, grouped bills, ₹/unit strings, Excel dates, and skips Total rows automatically.'}
+            </p>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void pickFile()}
+              className="fb-ios-cta fb-focus mt-5 flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-60"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              <span>{loading ? 'Analyzing file...' : 'Browse Spreadsheet'}</span>
+            </button>
+          </motion.div>
+        ) : (
             <div className="flex flex-col gap-4">
               {/* File controls & Smart options */}
               <div className="rounded-lg border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] p-3">

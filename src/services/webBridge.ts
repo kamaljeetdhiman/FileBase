@@ -787,6 +787,14 @@ export function createWebBridge(): FileBaseBridge {
       return buildImportPreviewFromWorkbook(wb, filePath, file.name);
     },
 
+    async importDroppedFile(file: File) {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const filePath = `web:${makeId()}/${file.name}`;
+      workbookCache.set(filePath, { name: file.name, wb });
+      return buildImportPreviewFromWorkbook(wb, filePath, file.name);
+    },
+
     async loadImportSheet({ filePath, sheetName, headerRowIndex }) {
       const cached = workbookCache.get(filePath);
       if (!cached) throw new Error('Selected file expired. Please choose the file again.');
@@ -799,6 +807,8 @@ export function createWebBridge(): FileBaseBridge {
       const res = extractMappedRowsFromWorkbook(cached.wb, payload);
       return {
         validCount: res.validCount,
+        visitsCount: res.visitsCount,
+        sheetBreakdown: res.sheetBreakdown,
         previewRows: res.previewRows,
         skipped: res.skipped,
         skippedBreakdown: res.skippedBreakdown,
@@ -808,7 +818,7 @@ export function createWebBridge(): FileBaseBridge {
 
     async suggestImportWithAI() {
       throw new Error(
-        'AI Auto-Map runs automatically inside the FileBase Desktop app. On the web, select columns directly using the dropdowns below.',
+        'AI Auto-Map runs automatically inside the FileBase Desktop app. On the web, grouped clinic sheets are auto-detected automatically, or select columns directly using the dropdowns below.',
       );
     },
 
@@ -823,6 +833,22 @@ export function createWebBridge(): FileBaseBridge {
         updated_at: now,
       }));
       state.records = [...imported, ...state.records];
+
+      if (res.customerProfiles && Object.keys(res.customerProfiles).length > 0) {
+        for (const [key, extracted] of Object.entries(res.customerProfiles)) {
+          const prev = state.customerProfiles[key];
+          state.customerProfiles[key] = {
+            name: extracted.name || prev?.name || key,
+            address: extracted.address || prev?.address || '',
+            referencePerson: extracted.referencePerson || prev?.referencePerson || '',
+            pendingAmount:
+              extracted.pendingAmount > 0 ? extracted.pendingAmount : prev?.pendingAmount || 0,
+            extraAmount:
+              extracted.extraAmount > 0 ? extracted.extraAmount : prev?.extraAmount || 0,
+            updated_at: now,
+          };
+        }
+      }
       state.pendingQueue.push({
         id: makeId(),
         type: 'upsert',

@@ -272,6 +272,8 @@ export interface FileBaseBridge {
 
   saveGeminiApiKey: (apiKey: string) => Promise<PublicAppState>;
   pickImportFile: () => Promise<{ canceled: true } | ImportTablePreview>;
+  importDroppedFile?: (file: File) => Promise<ImportTablePreview>;
+  getDroppedFilePath?: (file: File) => string;
   loadImportSheet: (payload: {
     filePath: string;
     sheetName: string;

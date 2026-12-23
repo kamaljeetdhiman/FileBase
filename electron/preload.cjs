@@ -1,6 +1,6 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 function subscribe(channel, callback) {
   const listener = (_event, payload) => callback(payload);
@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('filebase', {
   // Excel / CSV Smart Import (SheetJS + optional Gemini AI Auto-Map)
   saveGeminiApiKey: (apiKey) => ipcRenderer.invoke('ai:saveGeminiKey', apiKey),
   pickImportFile: () => ipcRenderer.invoke('import:pickFile'),
+  getDroppedFilePath: (file) => webUtils.getPathForFile(file),
   loadImportSheet: (payload) => ipcRenderer.invoke('import:loadSheet', payload),
   previewImportMapped: (payload) => ipcRenderer.invoke('import:previewMapped', payload),
   suggestImportWithAI: (payload) => ipcRenderer.invoke('import:aiSuggest', payload),

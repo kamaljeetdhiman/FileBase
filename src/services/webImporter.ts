@@ -2,10 +2,16 @@ import * as XLSX from 'xlsx';
 import type {
   ImportColumnMapping,
   ImportMappedPreviewResult,
+  ImportSheetBreakdownItem,
   ImportTablePreview,
   LedgerRecord,
 } from '../types';
 import { roundMoney, roundQty } from './webConstants';
+import {
+  detectGroupedBlockFormat,
+  parseGroupedLedgerMatrix,
+  type ExtractedCustomerProfile,
+} from './webGroupedParser';
 
 const MAPPING_PATTERNS: Record<keyof ImportColumnMapping, RegExp> = {
   date: /^(date|txn\s*date|bill\s*date|invoice\s*date|entry\s*date|sale\s*date|dt)$/i,
@@ -198,18 +204,30 @@ export function buildImportPreviewFromWorkbook(
 
   const suggested = suggestMapping(headers);
 
+  // Auto-detect grouped clinic / bill register format across active sheet or other tabs
+  let isGrouped = detectGroupedBlockFormat(matrix);
+  if (!isGrouped && sheetNames.length > 1) {
+    for (const sName of sheetNames) {
+      if (sName === activeSheet) continue;
+      if (detectGroupedBlockFormat(getSheetMatrix(workbook, sName))) {
+        isGrouped = true;
+        break;
+      }
+    }
+  }
+
   return {
     filePath,
     fileName,
     sheetNames,
     activeSheet,
     headerRowIndex,
-    headerConfidence: detected.confidence,
+    headerConfidence: isGrouped ? 'high' : detected.confidence,
     maxHeaderRowOptions: Math.min(12, Math.max(1, matrix.length)),
     headers,
     sampleRows,
     rawTopRows,
-    totalRows: dataRows.length,
+    totalRows: isGrouped ? matrix.length : dataRows.length,
     suggestedMapping: suggested.mapping,
     mappingConfidence: suggested.confidence,
     mappingReasons: suggested.reasons,
@@ -218,8 +236,8 @@ export function buildImportPreviewFromWorkbook(
     headerFingerprint: headers.join('|').toLowerCase(),
     defaultForwardFill: true,
     defaultSkipTotals: true,
-    detectedFormat: 'tabular',
-    defaultAllSheets: false,
+    detectedFormat: isGrouped ? 'grouped' : 'tabular',
+    defaultAllSheets: isGrouped && sheetNames.length > 1,
   };
 }
 
@@ -232,13 +250,80 @@ export function extractMappedRowsFromWorkbook(
     headerRowIndex: number;
     forwardFill: boolean;
     skipTotals: boolean;
+    importMode?: 'tabular' | 'grouped';
+    amountIsLineTotal?: boolean;
     allSheets?: boolean;
   },
-): ImportMappedPreviewResult & { rows: Array<Omit<LedgerRecord, 'id' | 'updated_at'>> } {
+): ImportMappedPreviewResult & {
+  rows: Array<Omit<LedgerRecord, 'id' | 'updated_at'>>;
+  customerProfiles?: Record<string, ExtractedCustomerProfile>;
+} {
   const targetSheets =
     options.allSheets && workbook.SheetNames.length > 1
       ? workbook.SheetNames
       : [options.sheetName];
+
+  if (options.importMode === 'grouped') {
+    const allRows: Array<Omit<LedgerRecord, 'id' | 'updated_at'>> = [];
+    const sheetBreakdown: ImportSheetBreakdownItem[] = [];
+    const allWarnings: string[] = [];
+    const mergedProfiles: Record<string, ExtractedCustomerProfile> = {};
+    let totalVisits = 0;
+    let totalSkipped = 0;
+
+    for (const sName of targetSheets) {
+      const matrix = getSheetMatrix(workbook, sName);
+      if (matrix.length === 0) continue;
+      if (targetSheets.length > 1 && !detectGroupedBlockFormat(matrix)) continue;
+
+      const parsed = parseGroupedLedgerMatrix(matrix, {
+        amountIsLineTotal: options.amountIsLineTotal !== false,
+      });
+
+      allRows.push(...parsed.records);
+      totalVisits += parsed.visitsCount;
+      totalSkipped += parsed.skipped;
+      for (const w of parsed.warnings) {
+        if (allWarnings.length < 16) allWarnings.push(`[${sName}] ${w}`);
+      }
+      for (const [k, p] of Object.entries(parsed.customerProfiles)) {
+        const prev = mergedProfiles[k];
+        mergedProfiles[k] = {
+          name: p.name || prev?.name || k,
+          address: p.address || prev?.address || '',
+          referencePerson: p.referencePerson || prev?.referencePerson || '',
+          pendingAmount: p.pendingAmount > 0 ? p.pendingAmount : prev?.pendingAmount || 0,
+          extraAmount: p.extraAmount > 0 ? p.extraAmount : prev?.extraAmount || 0,
+        };
+      }
+
+      const sheetTotal = roundMoney(
+        parsed.records.reduce((sum, r) => sum + (Number(r.total_price) || 0), 0),
+      );
+      sheetBreakdown.push({
+        sheetName: sName,
+        visitsCount: parsed.visitsCount,
+        recordCount: parsed.records.length,
+        totalAmount: sheetTotal,
+      });
+    }
+
+    if (allRows.length === 0) {
+      allWarnings.push('No grouped customer visits were detected in the selected tab(s).');
+    }
+
+    return {
+      rows: allRows,
+      customerProfiles: mergedProfiles,
+      validCount: allRows.length,
+      visitsCount: totalVisits,
+      sheetBreakdown,
+      previewRows: allRows.slice(0, 12),
+      skipped: totalSkipped,
+      skippedBreakdown: { total: 0, headerRepeat: 0, blank: 0, invalidDate: 0 },
+      warnings: allWarnings,
+    };
+  }
 
   const rows: Array<Omit<LedgerRecord, 'id' | 'updated_at'>> = [];
   const skippedBreakdown = { total: 0, headerRepeat: 0, blank: 0, invalidDate: 0 };
