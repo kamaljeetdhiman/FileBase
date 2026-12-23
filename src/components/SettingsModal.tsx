@@ -325,15 +325,25 @@ export function SettingsModal({
         <section>
           <div className="flex items-center justify-between">
             <h3 className={SECTION_HEADER}>Google Sheet</h3>
-            {settings.sheetId && (
-              <button
-                type="button"
-                onClick={() => void window.filebase?.openSheetInBrowser()}
-                className="fb-focus mb-1.5 inline-flex items-center gap-1 px-2 text-[11.5px] font-medium text-[var(--fb-accent)] hover:underline"
-              >
-                Open sheet <ExternalLink className="h-3 w-3" />
-              </button>
-            )}
+            {settings.sheetId &&
+              (settings.sheetUrl && !window.location.protocol.startsWith('file') ? (
+                <a
+                  href={settings.sheetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="fb-focus mb-1.5 inline-flex items-center gap-1 px-2 text-[11.5px] font-medium text-[var(--fb-accent)] hover:underline"
+                >
+                  Open sheet <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void window.filebase?.openSheetInBrowser()}
+                  className="fb-focus mb-1.5 inline-flex items-center gap-1 px-2 text-[11.5px] font-medium text-[var(--fb-accent)] hover:underline"
+                >
+                  Open sheet <ExternalLink className="h-3 w-3" />
+                </button>
+              ))}
           </div>
 
           <div className={`${INSET_CARD} divide-y divide-black/[0.05] dark:divide-white/[0.06]`}>

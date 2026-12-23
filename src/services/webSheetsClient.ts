@@ -338,16 +338,25 @@ export async function findExistingLedgerSheetWeb(
   title = DEFAULT_SHEET_TITLE,
 ): Promise<{ spreadsheetId: string; sheetTitle: string; sheetTabName: string; numericSheetId: number } | null> {
   const safeTitle = String(title || DEFAULT_SHEET_TITLE).trim().replace(/'/g, "\\'");
-  const q = `mimeType = 'application/vnd.google-apps.spreadsheet' and name = '${safeTitle}' and trashed = false`;
-  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=10`;
-  try {
-    const list = await apiFetch<{ files?: Array<{ id: string; name: string }> }>(url, accessToken);
-    const hit = list.files?.[0];
-    if (!hit?.id) return null;
-    return await connectExistingSheetWeb(accessToken, hit.id);
-  } catch {
-    return null;
+  const queries = [
+    `mimeType = 'application/vnd.google-apps.spreadsheet' and name = '${safeTitle}' and trashed = false`,
+    `mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`,
+  ];
+
+  for (const q of queries) {
+    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=10`;
+    try {
+      const list = await apiFetch<{ files?: Array<{ id: string; name: string }> }>(url, accessToken);
+      const hit = list.files?.[0];
+      if (hit?.id) {
+        return await connectExistingSheetWeb(accessToken, hit.id);
+      }
+    } catch (err) {
+      console.warn('[FileBase] Drive lookup failed:', err);
+      return null;
+    }
   }
+  return null;
 }
 
 export async function createLedgerSheetWeb(

@@ -424,8 +424,9 @@ export function createWebBridge(): FileBaseBridge {
     emitAuth();
     emitStatus();
 
+    // Always run an initial pull/sync if returning from OAuth redirect with a connected sheet
     if (state.settings.sheetId) {
-      void syncNow({ pullAfterFlush: true });
+      await syncNow({ pullAfterFlush: true });
     }
   };
 
@@ -453,8 +454,11 @@ export function createWebBridge(): FileBaseBridge {
 
     async openSheetInBrowser() {
       const url = buildSheetUrl(state.settings.sheetId, state.settings.numericSheetId);
-      if (!url) throw new Error('No Google Sheet is connected yet.');
-      window.open(url, '_blank', 'noopener,noreferrer');
+      if (!url) throw new Error('No Google Sheet is connected yet. Connect or create one in Settings.');
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        throw new Error('Browser blocked opening Google Sheets. Allow popups for this site or open it from Settings.');
+      }
       return { opened: true, url };
     },
 
