@@ -759,8 +759,6 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
           route={authRoute}
           onNavigate={navigateAuthRoute}
           appState={appState}
-          theme={theme}
-          onToggleTheme={(e) => void handleToggleTheme(e)}
           onGoHome={isWeb && onWebNavigate ? () => onWebNavigate('/') : undefined}
           onStateChange={setAppState}
           onLedgerRefresh={handleLedgerRefresh}

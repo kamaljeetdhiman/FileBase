@@ -1,14 +1,8 @@
-import type React from 'react';
 import type { ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Moon, Sun } from 'lucide-react';
-import type { ThemeMode } from '../../types';
-import { IOS_SPRING_SNAPPY, IOS_TAP_SCALE } from '../../utils/motion';
+import { Check } from 'lucide-react';
 import { BrandMark } from '../BrandMark';
 
 interface AuthLayoutProps {
-  theme: ThemeMode;
-  onToggleTheme: (e?: React.MouseEvent<HTMLElement>) => void;
   onGoHome?: () => void;
   children: ReactNode;
 }
@@ -25,7 +19,7 @@ const NOTES = [
   'Tokens stored with OS-level encryption on this PC',
 ];
 
-export function AuthLayout({ theme, onToggleTheme, onGoHome, children }: AuthLayoutProps) {
+export function AuthLayout({ onGoHome, children }: AuthLayoutProps) {
   const logoContent = (
     <>
       <BrandMark size={34} />
@@ -37,32 +31,6 @@ export function AuthLayout({ theme, onToggleTheme, onGoHome, children }: AuthLay
 
   return (
     <div className="fb-ambient-bg relative flex min-h-[100dvh] w-full flex-col overflow-y-auto text-[var(--fb-text)] lg:grid lg:grid-cols-12">
-      {/* Top-right animated theme switcher */}
-      <motion.button
-        type="button"
-        whileTap={IOS_TAP_SCALE}
-        onClick={(e) => onToggleTheme(e)}
-        title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-        aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-        className="fb-glass-pill fb-focus fixed right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fb-glass-outer-border)] text-[var(--fb-text-secondary)] transition-colors hover:bg-[var(--fb-surface)] hover:text-[var(--fb-text)]"
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={theme}
-            initial={{ rotate: -65, scale: 0.5, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1 }}
-            exit={{ rotate: 65, scale: 0.5, opacity: 0 }}
-            transition={IOS_SPRING_SNAPPY}
-            className="flex items-center justify-center"
-          >
-            {theme === 'light' ? (
-              <Moon className="h-4 w-4 stroke-[1.75]" />
-            ) : (
-              <Sun className="h-4 w-4 stroke-[1.75]" />
-            )}
-          </motion.span>
-        </AnimatePresence>
-      </motion.button>
 
       {/* Left calm product panel (Desktop >= lg) */}
       <aside className="relative hidden flex-col justify-between border-r border-[var(--fb-glass-outer-border)] bg-[var(--fb-surface-muted)]/45 p-10 backdrop-blur-xl lg:col-span-6 lg:flex xl:p-14">

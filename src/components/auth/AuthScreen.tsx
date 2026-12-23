@@ -1,7 +1,6 @@
-import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, FilePlus2, Link2, Loader2 } from 'lucide-react';
-import type { PublicAppState, ThemeMode } from '../../types';
+import type { PublicAppState } from '../../types';
 import { AuthLayout } from './AuthLayout';
 import { ErrorBanner } from './FormFields';
 import { LoginView } from './LoginView';
@@ -13,8 +12,6 @@ interface AuthScreenProps {
   route: AuthRoute;
   onNavigate: (route: AuthRoute) => void;
   appState: PublicAppState;
-  theme: ThemeMode;
-  onToggleTheme: (e?: React.MouseEvent<HTMLElement>) => void;
   onGoHome?: () => void;
   onStateChange: (next: PublicAppState) => void;
   onLedgerRefresh: () => Promise<void>;
@@ -27,8 +24,6 @@ export function AuthScreen({
   route,
   onNavigate,
   appState,
-  theme,
-  onToggleTheme,
   onGoHome,
   onStateChange,
   onLedgerRefresh,
@@ -42,9 +37,36 @@ export function AuthScreen({
   const [sheetUrl, setSheetUrl] = useState('');
   const [sheetBusy, setSheetBusy] = useState<'create' | 'connect' | null>(null);
 
+  // Reset stuck loading/error state if user navigates back from Google OAuth (bfcache)
+  // without choosing an account.
+  useEffect(() => {
+    const resetStuckAuth = () => {
+      setBusy(false);
+      setError(null);
+      try {
+        window.sessionStorage.removeItem('filebase_web_oauth_pending');
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) resetStuckAuth();
+    };
+    const onPopState = () => {
+      resetStuckAuth();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
+
   const needsSheetChoice = appState.auth.isAuthenticated && !appState.settings.sheetId;
 
   const clearAndGo = (next: AuthRoute) => {
+    setBusy(false);
     setError(null);
     onNavigate(next);
   };
@@ -119,7 +141,7 @@ export function AuthScreen({
   };
 
   return (
-    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} onGoHome={onGoHome}>
+    <AuthLayout onGoHome={onGoHome}>
       {needsSheetChoice ? (
         <div className="animate-fb-in space-y-4">
           <div className="flex items-center gap-2 rounded-xl border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--fb-accent)]">
