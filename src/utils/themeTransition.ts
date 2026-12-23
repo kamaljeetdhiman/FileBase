@@ -43,6 +43,11 @@ export function runThemeTransition(
     Math.max(y, window.innerHeight - y),
   );
 
+  const isMobileViewport =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(max-width: 767px)').matches ||
+      window.matchMedia('(pointer: coarse)').matches);
+
   document.documentElement.classList.add('fb-theme-transitioning');
 
   const transition = doc.startViewTransition(() => {
@@ -51,19 +56,32 @@ export function runThemeTransition(
 
   transition.ready
     .then(() => {
-      document.documentElement.animate(
-        {
-          clipPath: [
-            `circle(0px at ${x}px ${y}px)`,
-            `circle(${endRadius}px at ${x}px ${y}px)`,
-          ],
-        },
-        {
-          duration: 580,
-          easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-          pseudoElement: '::view-transition-new(root)',
-        },
-      );
+      if (isMobileViewport) {
+        // Mobile GPUs stutter on full-screen clip-path: circle() snapshots.
+        // A clean, GPU-composited opacity crossfade stays butter-smooth at 60fps.
+        document.documentElement.animate(
+          { opacity: [0, 1] },
+          {
+            duration: 240,
+            easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        );
+      } else {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 420,
+            easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        );
+      }
     })
     .catch(() => {
       // Ignore transition interruption errors gracefully
