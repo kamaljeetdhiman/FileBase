@@ -42,6 +42,7 @@ function webHeadPlugin(): Plugin {
         '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
         [
           '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />',
+          '    <meta name="google-site-verification" content="KW5cFVsbeELOaPMIkfspOpNR0ECOZPOgO1pgJvRFoaY" />',
           '    <meta name="theme-color" content="#131718" />',
           '    <meta name="description" content="FileBase is a fast, offline-ready business ledger synced directly with Google Sheets." />',
           '    <meta name="apple-mobile-web-app-capable" content="yes" />',
