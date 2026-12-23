@@ -354,8 +354,13 @@ export function createWebBridge(): FileBaseBridge {
     if (!rawHash.includes('access_token=') && !rawHash.includes('error=')) return;
 
     const params = new URLSearchParams(rawHash.startsWith('#') ? rawHash.slice(1) : rawHash);
-    // Strip token/error from address bar immediately
-    window.history.replaceState({}, '', window.location.pathname + window.location.search);
+    // Strip token/error from address bar immediately and mark session so /app traps Back button
+    window.history.replaceState({ fbGuard: true }, '', window.location.pathname + window.location.search);
+    try {
+      window.sessionStorage.setItem('filebase_oauth_back_guard', '1');
+    } catch {
+      // Ignore sessionStorage errors
+    }
 
     const savedRaw = window.sessionStorage.getItem(OAUTH_PENDING_KEY);
     window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
@@ -530,7 +535,7 @@ export function createWebBridge(): FileBaseBridge {
         state: csrfState,
       });
 
-      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`);
+      window.location.replace(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`);
 
       // Keep the button in its loading state while the browser navigates to Google
       return new Promise(() => {});

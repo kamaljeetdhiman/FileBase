@@ -356,6 +356,41 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
     }
   }, [loading, fatalError, appState, isAuthenticated, offlineMode, showAuthModal, isWeb, webRoute, onWebNavigate]);
 
+  // Prevent browser/phone Back button from bouncing an authenticated web user
+  // back into `accounts.google.com` or stale `/login` / `/signup` entries.
+  useEffect(() => {
+    if (!isWeb || loading || fatalError || !isAuthenticated || showAuthModal) return;
+    if (webRoute !== '/app') return;
+
+    const currentState = window.history.state as { fbGuard?: boolean; fbApp?: boolean } | null;
+    if (!currentState?.fbApp) {
+      try {
+        window.sessionStorage.removeItem('filebase_oauth_back_guard');
+      } catch {
+        // Ignore storage errors
+      }
+      window.history.replaceState({ fbGuard: true }, '', '/app');
+      window.history.pushState({ fbApp: true }, '', '/app');
+    }
+
+    const onPopState = (e: PopStateEvent) => {
+      const nextPath = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
+      const nextState = e.state as { fbGuard?: boolean; fbApp?: boolean } | null;
+      if (
+        nextState?.fbGuard ||
+        nextPath === '/login' ||
+        nextPath === '/signin' ||
+        nextPath === '/signup' ||
+        nextPath === '/register'
+      ) {
+        window.history.pushState({ fbApp: true }, '', '/app');
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isWeb, loading, fatalError, isAuthenticated, showAuthModal, webRoute]);
+
   const handleSignOut = async () => {
     if (window.filebase && appState?.auth.isAuthenticated) {
       try {
