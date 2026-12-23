@@ -102,7 +102,7 @@ const SECTIONS = [
       'If you have questions about this Privacy Policy, your data rights, or FileBase’s Google API usage, please contact us:',
       '• Operator: Kamaljeet Singh',
       '• Support Email: dhiman7727.kamaljeet@gmail.com',
-      '• Website: https://filebase-lake.vercel.app/privacy',
+      '• Website: https://filebase-lake.vercel.app',
     ],
   },
 ];
