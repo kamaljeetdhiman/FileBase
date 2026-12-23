@@ -422,8 +422,8 @@ export function LedgerTable({
 
   if (records.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center bg-transparent px-6 py-16 text-center">
-        <div className="fb-glass-card animate-fb-in flex max-w-sm flex-col items-center rounded-[24px] border border-[var(--fb-glass-outer-border)] px-8 py-9">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-transparent px-4 py-6 text-center sm:px-6 sm:py-12">
+        <div className="fb-glass-card animate-fb-in flex w-full max-w-sm flex-col items-center rounded-[24px] border border-[var(--fb-glass-outer-border)] px-5 py-6 sm:px-8 sm:py-9">
         <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--fb-border)] bg-[var(--fb-surface-muted)] text-[var(--fb-text-muted)]">
           {totalUnfilteredCount === 0 ? (
             <FileSpreadsheet className="h-6 w-6 text-[var(--fb-accent)]" />
@@ -439,11 +439,11 @@ export function LedgerTable({
             <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--fb-text-secondary)]">
               Click <strong className="font-semibold text-[var(--fb-text)]">New Entry</strong> to record a visit, or bring over your existing Excel/CSV spreadsheet.
             </p>
-            <div className="mt-5 flex items-center gap-2.5">
+            <div className="mt-5 flex w-full flex-col items-stretch gap-2.5 sm:w-auto sm:flex-row sm:items-center">
               <button
                 type="button"
                 onClick={onFocusQuickAdd}
-                className="fb-btn-primary fb-focus flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-[var(--fb-text-inverse)]"
+                className="fb-btn-primary fb-focus flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[13px] font-semibold text-[var(--fb-text-inverse)] sm:py-2"
               >
                 <Plus className="h-4 w-4 stroke-[2.5]" />
                 Add First Entry
@@ -451,7 +451,7 @@ export function LedgerTable({
               <button
                 type="button"
                 onClick={onOpenImport}
-                className="fb-btn fb-glass-pill fb-focus flex items-center gap-1.5 rounded-full border border-[var(--fb-border-strong)] px-3.5 py-2 text-[13px] font-semibold text-[var(--fb-text)] hover:bg-[var(--fb-surface)]"
+                className="fb-btn fb-glass-pill fb-focus flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--fb-border-strong)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--fb-text)] hover:bg-[var(--fb-surface)] sm:py-2"
               >
                 <FileSpreadsheet className="h-4 w-4 text-[var(--fb-accent)]" />
                 Import Excel / CSV

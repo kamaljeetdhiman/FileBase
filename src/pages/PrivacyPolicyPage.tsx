@@ -143,7 +143,7 @@ export function PrivacyPolicyPage({ onNavigate, theme, onToggleTheme }: PrivacyP
   };
 
   return (
-    <div className="fb-ambient-bg min-h-screen w-full text-[var(--fb-text)]">
+    <div className="fb-ambient-bg min-h-screen w-full overflow-x-clip text-[var(--fb-text)]">
       {/* Frosted sticky top nav */}
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/70 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#131718]/75 pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">

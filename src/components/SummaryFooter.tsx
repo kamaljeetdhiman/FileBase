@@ -23,7 +23,7 @@ export function SummaryFooter({
   return (
     <footer
       aria-label="Filtered ledger totals"
-      className="fb-glass-chrome flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--fb-glass-outer-border)] px-3 py-1.5 sm:px-4"
+      className="fb-glass-chrome relative z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--fb-glass-outer-border)] px-3 py-1.5 sm:min-h-12 sm:gap-x-4 sm:px-4"
     >
       <div className="flex items-center gap-3 text-[13px] text-[var(--fb-text-secondary)]">
         <span className="tabular-nums font-medium">

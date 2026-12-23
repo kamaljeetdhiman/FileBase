@@ -823,10 +823,10 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
         onGoHome={isWeb && onWebNavigate ? () => onWebNavigate('/') : undefined}
       />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
       {activeTab === 'ledger' ? (
-        <main key="tab-ledger" className="animate-fb-in flex min-h-0 flex-1 flex-col">
+        <main key="tab-ledger" className="animate-fb-in flex min-h-0 flex-1 flex-col overflow-hidden">
           <FilterBar
             currency={currency}
             searchQuery={searchQuery}

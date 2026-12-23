@@ -437,10 +437,10 @@ function InteractivePreview() {
 
 export function LandingPage({ onNavigate, theme, onToggleTheme }: LandingPageProps) {
   return (
-    <div className="fb-ambient-bg min-h-screen w-full text-[var(--fb-text)]">
+    <div className="fb-ambient-bg min-h-screen w-full overflow-x-clip text-[var(--fb-text)]">
       {/* Frosted sticky header */}
-      <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/70 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#131718]/75 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 w-full border-b border-black/[0.06] bg-white/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#131718]/75">
+        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -496,7 +496,7 @@ export function LandingPage({ onNavigate, theme, onToggleTheme }: LandingPagePro
               type="button"
               whileTap={IOS_TAP_SCALE}
               onClick={() => onNavigate('/app')}
-              className="fb-ios-cta fb-focus inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white"
+              className="fb-ios-cta fb-focus inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12.5px] font-semibold text-white sm:h-10 sm:px-4 sm:text-[13px]"
             >
               <span>Launch App</span>
               <ArrowRight className="h-3.5 w-3.5" />
