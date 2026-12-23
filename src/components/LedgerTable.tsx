@@ -722,9 +722,248 @@ export function LedgerTable({
     <div
       ref={scrollContainerRef}
       onScroll={handleScrollLoadMore}
-      className="min-h-0 flex-1 overflow-auto bg-[var(--fb-surface)]/88 backdrop-blur-sm"
+      className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-[var(--fb-surface)]/88 backdrop-blur-sm md:overflow-auto"
     >
-      <table key={viewMode} className="animate-fb-in w-full min-w-[860px] border-collapse text-left">
+      {/* Mobile Zero-Scroll Card View (< md) */}
+      <div className="space-y-2 p-2.5 md:hidden">
+        {viewMode === 'flat'
+          ? records.slice(0, visibleFlatCount).map((record) => {
+              const isConfirming = confirmDeleteId === record.id;
+              return (
+                <div
+                  key={`m-flat-${record.id}`}
+                  className="rounded-2xl border border-black/[0.06] bg-white/75 px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.04]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-[13.5px] font-semibold text-[var(--fb-text)]">
+                        {record.item_name}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11.5px] text-[var(--fb-text-secondary)]">
+                        {record.customer_name} · {formatDisplayDate(record.date)}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <div className="text-[13.5px] font-bold text-[var(--fb-accent)]">
+                        {formatCurrency(record.total_price, currency)}
+                      </div>
+                      <div className="text-[11px] text-[var(--fb-text-muted)]">
+                        {formatQuantity(record.quantity)} × {formatCurrency(record.unit_price, currency)}
+                      </div>
+                    </div>
+                  </div>
+                  {(record.notes || isConfirming) && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-1.5 dark:border-white/[0.06]">
+                      <span className="truncate text-[11px] text-[var(--fb-text-muted)]">
+                        {record.notes}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isConfirming) {
+                            void onDelete(record.id);
+                            setConfirmDeleteId(null);
+                          } else {
+                            setConfirmDeleteId(record.id);
+                          }
+                        }}
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[var(--fb-danger)]"
+                      >
+                        {isConfirming ? 'Confirm?' : 'Delete'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          : viewMode === 'customer'
+            ? customerBuckets.map((cust) => {
+                const key = `cust:${cust.normKey}`;
+                const expanded = expandedGroups.has(key);
+                return (
+                  <div
+                    key={`m-${key}`}
+                    className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white/75 dark:border-white/[0.07] dark:bg-white/[0.04]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleGroup(key)}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <ChevronRight
+                          className={`h-4 w-4 shrink-0 text-[var(--fb-accent)] transition-transform ${
+                            expanded ? 'rotate-90' : ''
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-[13.5px] font-semibold text-[var(--fb-text)]">
+                            {cust.customerName}
+                          </div>
+                          <div className="text-[11px] tabular-nums text-[var(--fb-text-muted)]">
+                            {cust.records.length} {cust.records.length === 1 ? 'item' : 'items'} · Qty{' '}
+                            {formatQuantity(cust.totalQty)}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-[13.5px] font-bold tabular-nums text-[var(--fb-accent)]">
+                        {formatCurrency(cust.totalAmount, currency)}
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div className="divide-y divide-black/[0.05] border-t border-black/[0.05] dark:divide-white/[0.06] dark:border-white/[0.06]">
+                        {cust.records.map((record) => (
+                          <div key={`m-ci-${record.id}`} className="flex items-start justify-between gap-2 px-3.5 py-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-[13px] font-medium text-[var(--fb-text)]">
+                                {record.item_name}
+                              </div>
+                              <div className="truncate text-[11px] text-[var(--fb-text-muted)]">
+                                {formatDisplayDate(record.date)}
+                                {record.notes ? ` · ${record.notes}` : ''}
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right tabular-nums">
+                              <div className="text-[13px] font-semibold text-[var(--fb-text)]">
+                                {formatCurrency(record.total_price, currency)}
+                              </div>
+                              <div className="text-[10.5px] text-[var(--fb-text-muted)]">
+                                {formatQuantity(record.quantity)} × {formatCurrency(record.unit_price, currency)}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            : dateBuckets.slice(0, visibleDateCount).map((day) => {
+                const isDateExpanded = expandedDates.has(day.date);
+                return (
+                  <div
+                    key={`m-day-${day.date}`}
+                    className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white/75 dark:border-white/[0.07] dark:bg-white/[0.04]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleDate(day.date)}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <ChevronRight
+                          className={`h-4 w-4 shrink-0 text-[var(--fb-accent)] transition-transform ${
+                            isDateExpanded ? 'rotate-90' : ''
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[13.5px] font-bold tabular-nums text-[var(--fb-text)]">
+                              {formatDisplayDate(day.date)}
+                            </span>
+                            {day.weekday && (
+                              <span className="text-[11px] text-[var(--fb-text-muted)]">
+                                {day.weekday}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--fb-text-muted)]">
+                            <span>
+                              {day.customers.length} {day.customers.length === 1 ? 'cust' : 'cust'} ·{' '}
+                              {day.itemCount} {day.itemCount === 1 ? 'item' : 'items'}
+                            </span>
+                            {day.pendingAmount > 0 && (
+                              <span className="rounded bg-[var(--fb-warn-soft)] px-1 py-0.2 text-[10px] font-bold text-[var(--fb-warn)]">
+                                Pending {formatCurrency(day.pendingAmount, currency)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-[13.5px] font-bold tabular-nums text-[var(--fb-accent)]">
+                        {formatCurrency(day.totalAmount, currency)}
+                      </span>
+                    </button>
+
+                    {isDateExpanded && (
+                      <div className="divide-y divide-black/[0.05] border-t border-black/[0.05] dark:divide-white/[0.06] dark:border-white/[0.06]">
+                        {day.customers.map((group) => {
+                          const isCustExpanded = expandedGroups.has(group.key) || viewMode === 'date';
+                          const profile = customerProfiles[group.customerName.trim().toLowerCase()];
+                          return (
+                            <div key={`m-grp-${group.key}`}>
+                              {viewMode === 'grouped' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleGroup(group.key)}
+                                  className="flex w-full items-center justify-between gap-2 bg-black/[0.02] px-3.5 py-2 pl-6 text-left dark:bg-white/[0.02]"
+                                >
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <ChevronRight
+                                      className={`h-3.5 w-3.5 shrink-0 text-[var(--fb-accent)] transition-transform ${
+                                        isCustExpanded ? 'rotate-90' : ''
+                                      }`}
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="truncate text-[13px] font-semibold text-[var(--fb-text)]">
+                                        {group.customerName}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1 text-[10.5px] text-[var(--fb-text-muted)]">
+                                        <span>{group.records.length} items</span>
+                                        {profile?.address && <span>· {profile.address}</span>}
+                                        {profile?.referencePerson && (
+                                          <span>· Ref: {profile.referencePerson}</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <span className="shrink-0 text-[12.5px] font-bold tabular-nums text-[var(--fb-accent)]">
+                                    {formatCurrency(group.totalAmount, currency)}
+                                  </span>
+                                </button>
+                              )}
+                              {isCustExpanded && (
+                                <div className="divide-y divide-black/[0.04] dark:divide-white/[0.04]">
+                                  {group.records.map((record) => (
+                                    <div
+                                      key={`m-it-${record.id}`}
+                                      className="flex items-start justify-between gap-2 px-3.5 py-2 pl-8"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="truncate text-[12.5px] font-medium text-[var(--fb-text)]">
+                                          {record.item_name}
+                                        </div>
+                                        {record.notes && (
+                                          <div className="truncate text-[10.5px] text-[var(--fb-text-muted)]">
+                                            {record.notes}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="shrink-0 text-right tabular-nums">
+                                        <div className="text-[12.5px] font-semibold text-[var(--fb-text)]">
+                                          {formatCurrency(record.total_price, currency)}
+                                        </div>
+                                        <div className="text-[10px] text-[var(--fb-text-muted)]">
+                                          {formatQuantity(record.quantity)} ×{' '}
+                                          {formatCurrency(record.unit_price, currency)}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+      </div>
+
+      {/* Desktop / Tablet Excel-like Table (>= md) */}
+      <table key={viewMode} className="animate-fb-in hidden w-full min-w-[860px] border-collapse text-left md:table">
         {showColumnHeader && (
           <thead className="animate-fb-thead sticky top-0 z-10 bg-[var(--fb-surface-muted)]/92 text-[11.5px] font-semibold text-[var(--fb-text-secondary)] backdrop-blur-md">
             <tr>

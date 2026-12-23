@@ -168,50 +168,50 @@ export function MonthlySummaryView({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden bg-transparent">
           {/* KPI Strip */}
-          <div className="grid shrink-0 grid-cols-2 gap-3 px-4 pt-4 lg:grid-cols-4">
-            <div className="fb-glass-card rounded-xl border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-4 py-3.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--fb-accent)] opacity-85">
+          <div className="grid shrink-0 grid-cols-2 gap-2.5 px-3 pt-3 sm:gap-3 sm:px-4 sm:pt-4 lg:grid-cols-4">
+            <div className="fb-glass-card min-w-0 rounded-xl border border-[var(--fb-accent-border)] bg-[var(--fb-accent-soft)] px-3 py-3 sm:px-4 sm:py-3.5">
+              <div className="truncate text-[10.5px] font-bold uppercase tracking-wider text-[var(--fb-accent)] opacity-85 sm:text-[11px]">
                 {selectedYear === 'all' ? 'Total Sales' : `${selectedYear} Total Sales`}
               </div>
-              <div className="mt-1 tabular-nums text-[21px] font-bold tracking-tight text-[var(--fb-accent)]">
+              <div className="mt-1 truncate tabular-nums text-[16.5px] font-bold tracking-tight text-[var(--fb-accent)] sm:text-[21px]">
                 {formatCurrency(summary.totalAmount, currency)}
               </div>
             </div>
 
-            <div className="fb-glass-card rounded-xl border border-[var(--fb-glass-outer-border)] px-4 py-3.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)]">
-                Monthly Average
+            <div className="fb-glass-card min-w-0 rounded-xl border border-[var(--fb-glass-outer-border)] px-3 py-3 sm:px-4 sm:py-3.5">
+              <div className="truncate text-[10.5px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)] sm:text-[11px]">
+                Monthly Avg
               </div>
-              <div className="mt-1 tabular-nums text-[21px] font-bold tracking-tight text-[var(--fb-text)]">
+              <div className="mt-1 truncate tabular-nums text-[16.5px] font-bold tracking-tight text-[var(--fb-text)] sm:text-[21px]">
                 {formatCurrency(summary.avgMonthly, currency)}
               </div>
             </div>
 
-            <div className="fb-glass-card rounded-xl border border-[var(--fb-glass-outer-border)] px-4 py-3.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)]">
+            <div className="fb-glass-card min-w-0 rounded-xl border border-[var(--fb-glass-outer-border)] px-3 py-3 sm:px-4 sm:py-3.5">
+              <div className="truncate text-[10.5px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)] sm:text-[11px]">
                 Best Month
               </div>
-              <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="truncate text-[15px] font-bold text-[var(--fb-text)]">
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                <span className="truncate text-[13.5px] font-bold text-[var(--fb-text)] sm:text-[15px]">
                   {summary.bestMonth?.label || '—'}
                 </span>
                 {summary.bestMonth && (
-                  <span className="shrink-0 tabular-nums text-[12.5px] font-bold text-[var(--fb-accent)]">
+                  <span className="shrink-0 tabular-nums text-[11.5px] font-bold text-[var(--fb-accent)] sm:text-[12.5px]">
                     {formatCompactCurrency(summary.bestMonth.totalAmount, currency)}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="fb-glass-card rounded-xl border border-[var(--fb-glass-outer-border)] px-4 py-3.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)]">
+            <div className="fb-glass-card min-w-0 rounded-xl border border-[var(--fb-glass-outer-border)] px-3 py-3 sm:px-4 sm:py-3.5">
+              <div className="truncate text-[10.5px] font-bold uppercase tracking-wider text-[var(--fb-text-muted)] sm:text-[11px]">
                 Volume
               </div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="tabular-nums text-[21px] font-bold tracking-tight text-[var(--fb-text)]">
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="tabular-nums text-[16.5px] font-bold tracking-tight text-[var(--fb-text)] sm:text-[21px]">
                   {summary.totalBills}
                 </span>
-                <span className="text-[12.5px] text-[var(--fb-text-secondary)]">
+                <span className="text-[11.5px] text-[var(--fb-text-secondary)] sm:text-[12.5px]">
                   bills · <strong className="tabular-nums text-[var(--fb-text)]">{formatQuantity(summary.totalQty)}</strong> items
                 </span>
               </div>
@@ -219,66 +219,138 @@ export function MonthlySummaryView({
           </div>
 
           {/* Interactive Monthly Bar Chart */}
-          <div className="fb-glass-card mx-4 mt-3.5 shrink-0 rounded-xl border border-[var(--fb-glass-outer-border)] px-4 py-3.5">
-            <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="fb-glass-card mx-3 mt-3 shrink-0 overflow-hidden rounded-xl border border-[var(--fb-glass-outer-border)] px-3 py-3 sm:mx-4 sm:mt-3.5 sm:px-4 sm:py-3.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-[var(--fb-accent)]" />
-                <span className="text-[12.5px] font-bold uppercase tracking-wider text-[var(--fb-text-secondary)]">
-                  Sales Trend {chartMonths.length === 12 ? '(Last 12 Active Months)' : `(${chartMonths.length} ${chartMonths.length === 1 ? 'Month' : 'Months'})`}
+                <BarChart3 className="h-4 w-4 shrink-0 text-[var(--fb-accent)]" />
+                <span className="text-[11.5px] font-bold uppercase tracking-wider text-[var(--fb-text-secondary)] sm:text-[12.5px]">
+                  Sales Trend {chartMonths.length === 12 ? '(12 Mo)' : `(${chartMonths.length} Mo)`}
                 </span>
               </div>
-              <span className="text-[11.5px] text-[var(--fb-text-muted)]">
+              <span className="text-[11px] text-[var(--fb-text-muted)] sm:text-[11.5px]">
                 Peak: <strong className="tabular-nums text-[var(--fb-text)]">{formatCurrency(maxChartAmount, currency)}</strong>
               </span>
             </div>
 
-            <div className="flex h-[126px] items-end gap-2 border-b border-[var(--fb-border)] px-1 pb-2 pt-4">
-              {chartMonths.map((month, idx) => {
-                const ratio = maxChartAmount > 0 ? month.totalAmount / maxChartAmount : 0;
-                const heightPct = month.totalAmount > 0 ? Math.max(8, Math.round(ratio * 100)) : 2;
-                const isPeak = summary.bestMonth?.monthKey === month.monthKey;
+            <div className="overflow-x-auto pb-1">
+              <div className="min-w-[520px] sm:min-w-0">
+                <div className="flex h-[116px] items-end gap-1.5 border-b border-[var(--fb-border)] px-1 pb-2 pt-4 sm:h-[126px] sm:gap-2">
+                  {chartMonths.map((month, idx) => {
+                    const ratio = maxChartAmount > 0 ? month.totalAmount / maxChartAmount : 0;
+                    const heightPct = month.totalAmount > 0 ? Math.max(8, Math.round(ratio * 100)) : 2;
+                    const isPeak = summary.bestMonth?.monthKey === month.monthKey;
 
-                return (
-                  <button
-                    key={month.monthKey}
-                    type="button"
-                    onClick={() => onSelectMonth(month)}
-                    title={`${month.label}: ${formatCurrency(month.totalAmount, currency)} (${month.totalTransactions} bills) — click to view entries`}
-                    className="fb-btn fb-focus group flex h-full flex-1 flex-col items-center justify-end gap-1 rounded-md px-0.5 hover:bg-[var(--fb-surface-hover)]"
-                  >
-                    <span className="tabular-nums text-[10.5px] font-semibold text-[var(--fb-text-secondary)] transition-colors group-hover:text-[var(--fb-accent)]">
-                      {formatCompactCurrency(month.totalAmount, currency)}
-                    </span>
-                    <div
-                      style={{
-                        height: `${heightPct}%`,
-                        animationDelay: `${idx * 35}ms`,
-                      }}
-                      className={`animate-fb-bar w-full max-w-[46px] rounded-t-md transition-all duration-200 ${
-                        isPeak
-                          ? 'bg-[var(--fb-accent)] shadow-[0_0_12px_rgba(30,111,68,0.28)]'
-                          : 'bg-[var(--fb-accent)]/55 group-hover:bg-[var(--fb-accent)]'
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-1.5 flex gap-2 px-1">
-              {chartMonths.map((month) => (
-                <div
-                  key={month.monthKey}
-                  className="flex-1 truncate text-center text-[11px] font-medium text-[var(--fb-text-muted)]"
-                >
-                  {month.shortLabel}
+                    return (
+                      <button
+                        key={month.monthKey}
+                        type="button"
+                        onClick={() => onSelectMonth(month)}
+                        title={`${month.label}: ${formatCurrency(month.totalAmount, currency)} (${month.totalTransactions} bills) — click to view entries`}
+                        className="fb-btn fb-focus group flex h-full flex-1 flex-col items-center justify-end gap-1 rounded-md px-0.5 hover:bg-[var(--fb-surface-hover)]"
+                      >
+                        <span className="tabular-nums text-[10px] font-semibold text-[var(--fb-text-secondary)] transition-colors group-hover:text-[var(--fb-accent)] sm:text-[10.5px]">
+                          {formatCompactCurrency(month.totalAmount, currency)}
+                        </span>
+                        <div
+                          style={{
+                            height: `${heightPct}%`,
+                            animationDelay: `${idx * 35}ms`,
+                          }}
+                          className={`animate-fb-bar w-full max-w-[46px] rounded-t-md transition-all duration-200 ${
+                            isPeak
+                              ? 'bg-[var(--fb-accent)] shadow-[0_0_12px_rgba(30,111,68,0.28)]'
+                              : 'bg-[var(--fb-accent)]/55 group-hover:bg-[var(--fb-accent)]'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
+
+                <div className="mt-1.5 flex gap-1.5 px-1 sm:gap-2">
+                  {chartMonths.map((month) => (
+                    <div
+                      key={month.monthKey}
+                      className="flex-1 truncate text-center text-[10.5px] font-medium text-[var(--fb-text-muted)] sm:text-[11px]"
+                    >
+                      {month.shortLabel}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Month-wise Breakdown Table */}
-          <div className="fb-glass-card mx-4 my-4 shrink-0 overflow-hidden rounded-xl border border-[var(--fb-glass-outer-border)]">
+          {/* Mobile Zero-Scroll Card List */}
+          <div className="mx-3 my-3 space-y-2 md:hidden">
+            {sortedRows.map((month) => {
+              const isBest = summary.bestMonth?.monthKey === month.monthKey && sortedRows.length > 1;
+              return (
+                <div
+                  key={month.monthKey}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onSelectMonth(month)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectMonth(month);
+                    }
+                  }}
+                  className="fb-glass-card flex items-center justify-between gap-2 rounded-2xl border border-[var(--fb-glass-outer-border)] px-3.5 py-3 active:scale-[0.99]"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-[14px] font-semibold text-[var(--fb-text)]">
+                        {month.label}
+                      </span>
+                      {isBest && (
+                        <span className="rounded-full bg-[var(--fb-accent-soft)] px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-[var(--fb-accent)]">
+                          Peak
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--fb-text-muted)]">
+                      {month.totalTransactions} bills · {month.uniqueCustomers} cust · {formatQuantity(month.totalQuantity)} qty
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="text-right">
+                      <div className="text-[14px] font-bold tabular-nums text-[var(--fb-accent)]">
+                        {formatCurrency(month.totalAmount, currency)}
+                      </div>
+                      {month.momChangePct !== null && (
+                        <span
+                          className={`inline-flex items-center gap-0.5 text-[10.5px] font-semibold tabular-nums ${
+                            month.momChangePct >= 0
+                              ? 'text-[var(--fb-accent)]'
+                              : 'text-[var(--fb-danger)]'
+                          }`}
+                        >
+                          {month.momChangePct >= 0 ? '+' : ''}
+                          {month.momChangePct}%
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${month.label}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteMonth(month);
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--fb-text-muted)] active:bg-[var(--fb-danger-soft)] active:text-[var(--fb-danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Month-wise Breakdown Table (Desktop / Tablet >= md) */}
+          <div className="fb-glass-card mx-4 my-4 hidden shrink-0 overflow-hidden rounded-xl border border-[var(--fb-glass-outer-border)] md:block">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] border-collapse text-left">
                 <thead className="bg-[var(--fb-surface-muted)]">
@@ -396,27 +468,28 @@ export function MonthlySummaryView({
       )}
 
       {/* Sticky Bottom Summary Bar */}
-      <footer className="fb-glass-chrome flex h-12 shrink-0 items-center justify-between gap-4 border-t border-[var(--fb-glass-outer-border)] px-4">
-        <span className="tabular-nums text-[13px] font-medium text-[var(--fb-text-secondary)]">
+      <footer className="fb-glass-chrome relative z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--fb-glass-outer-border)] px-3 py-1.5 sm:min-h-12 sm:gap-4 sm:px-4">
+        <span className="tabular-nums text-[12px] font-medium text-[var(--fb-text-secondary)] sm:text-[13px]">
           <strong className="font-bold text-[var(--fb-text)]">{yearFiltered.length}</strong>{' '}
           {yearFiltered.length === 1 ? 'month' : 'months'}
           {selectedYear !== 'all' ? ` in ${selectedYear}` : ''}
         </span>
-        <div className="flex items-center gap-6">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]">
+        <div className="flex items-center gap-3 sm:gap-6">
+          <div className="flex items-baseline gap-1.5 sm:gap-2">
+            <span className="hidden text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)] sm:inline">
               Total Quantity
             </span>
-            <span className="tabular-nums text-[15.5px] font-bold text-[var(--fb-text)]">
+            <span className="text-[11px] font-medium text-[var(--fb-text-muted)] sm:hidden">Qty</span>
+            <span className="tabular-nums text-[13px] font-bold text-[var(--fb-text)] sm:text-[15.5px]">
               {formatQuantity(summary.totalQty)}
             </span>
           </div>
-          <div className="h-5 w-px bg-[var(--fb-border)]" />
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)]">
+          <div className="h-4 w-px bg-[var(--fb-border)] sm:h-5" />
+          <div className="flex items-baseline gap-1.5 sm:gap-2.5">
+            <span className="hidden text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fb-text-muted)] sm:inline">
               Total Sales
             </span>
-            <span className="tabular-nums text-[19px] font-bold tracking-tight text-[var(--fb-accent)]">
+            <span className="tabular-nums text-[14.5px] font-bold tracking-tight text-[var(--fb-accent)] sm:text-[19px]">
               {formatCurrency(summary.totalAmount, currency)}
             </span>
           </div>
