@@ -482,10 +482,10 @@ export function LandingPage({ onNavigate, theme, onToggleTheme }: LandingPagePro
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={theme}
-                  initial={{ rotate: -65, scale: 0.5, opacity: 0 }}
-                  animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                  exit={{ rotate: 65, scale: 0.5, opacity: 0 }}
-                  transition={IOS_SPRING_SNAPPY}
+                  initial={{ opacity: 0, scale: 0.78, y: 3 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.78, y: -3 }}
+                  transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
                   className="flex items-center justify-center"
                 >
                   {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

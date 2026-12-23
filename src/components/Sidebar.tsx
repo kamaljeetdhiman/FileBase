@@ -256,28 +256,30 @@ export function Sidebar({
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               className="fb-focus flex h-9.5 items-center justify-center gap-1.5 rounded-xl bg-black/[0.05] px-2 text-[12px] font-medium text-[var(--fb-text-secondary)] transition-[background-color,color,transform] duration-150 hover:bg-black/[0.09] hover:text-[var(--fb-text)] active:scale-[0.98] dark:bg-white/[0.07] dark:hover:bg-white/[0.11]"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  initial={{ rotate: -55, scale: 0.65, opacity: 0 }}
-                  animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                  exit={{ rotate: 55, scale: 0.65, opacity: 0 }}
-                  transition={IOS_SPRING_SNAPPY}
-                  className="flex items-center gap-1.5"
-                >
-                  {theme === 'light' ? (
-                    <>
-                      <Moon className="h-4 w-4 shrink-0 stroke-[1.75]" />
-                      <span>Dark</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sun className="h-4 w-4 shrink-0 stroke-[1.75]" />
-                      <span>Light</span>
-                    </>
-                  )}
-                </motion.span>
-              </AnimatePresence>
+              <span className="relative flex items-center justify-center gap-1.5 overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={theme}
+                    initial={{ opacity: 0, y: 5, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -5, scale: 0.94 }}
+                    transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+                    className="flex items-center gap-1.5"
+                  >
+                    {theme === 'light' ? (
+                      <>
+                        <Moon className="h-4 w-4 shrink-0 stroke-[1.75]" />
+                        <span>Dark</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sun className="h-4 w-4 shrink-0 stroke-[1.75]" />
+                        <span>Light</span>
+                      </>
+                    )}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
             </motion.button>
 
             <button

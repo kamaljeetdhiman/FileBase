@@ -313,14 +313,25 @@ export function MobileDrawer({
                     <button
                       type="button"
                       onClick={(e) => onToggleTheme(e)}
-                      className="flex min-h-[46px] w-full items-center gap-3 px-3.5 text-[14px] font-medium text-[var(--fb-text)]"
+                      className="flex min-h-[46px] w-full items-center gap-3 px-3.5 text-[14px] font-medium text-[var(--fb-text)] active:scale-[0.99]"
                     >
-                      {theme === 'dark' ? (
-                        <Sun className="h-4.5 w-4.5 text-[var(--fb-text-secondary)]" />
-                      ) : (
-                        <Moon className="h-4.5 w-4.5 text-[var(--fb-text-secondary)]" />
-                      )}
-                      {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={theme}
+                          initial={{ opacity: 0, y: 4, scale: 0.94 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -4, scale: 0.94 }}
+                          transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+                          className="flex items-center gap-3"
+                        >
+                          {theme === 'dark' ? (
+                            <Sun className="h-4.5 w-4.5 text-[var(--fb-text-secondary)]" />
+                          ) : (
+                            <Moon className="h-4.5 w-4.5 text-[var(--fb-text-secondary)]" />
+                          )}
+                          <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+                        </motion.span>
+                      </AnimatePresence>
                     </button>
                     <button
                       type="button"

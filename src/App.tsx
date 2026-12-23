@@ -179,13 +179,15 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
     };
   }, []);
 
-  // Apply light/dark theme class on <html>
-  const theme = appState?.settings.theme ?? 'light';
+  // Apply light/dark theme class on <html> only once settings are loaded
+  // to prevent flashing light mode before bootstrap() resolves.
+  const theme = appState?.settings.theme ?? 'dark';
   const currency = appState?.settings.currency ?? 'INR';
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  }, [theme]);
+    if (!appState) return;
+    document.documentElement.classList.toggle('dark', appState.settings.theme === 'dark');
+  }, [appState]);
 
   const handleSyncNow = useCallback(async () => {
     if (!window.filebase) return;
