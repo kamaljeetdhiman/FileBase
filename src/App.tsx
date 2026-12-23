@@ -358,20 +358,36 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
 
   // Prevent browser/phone Back button from bouncing an authenticated web user
   // back into `accounts.google.com` or stale `/login` / `/signup` entries.
+  // NOTE: Chrome's History Manipulation Intervention skips `pushState` entries
+  // created WITHOUT a user gesture, so we also arm the guard on the user's
+  // first pointerdown/keydown inside `/app` so it becomes non-skippable.
   useEffect(() => {
     if (!isWeb || loading || fatalError || !isAuthenticated || showAuthModal) return;
     if (webRoute !== '/app') return;
 
-    const currentState = window.history.state as { fbGuard?: boolean; fbApp?: boolean } | null;
-    if (!currentState?.fbApp) {
-      try {
-        window.sessionStorage.removeItem('filebase_oauth_back_guard');
-      } catch {
-        // Ignore storage errors
+    const armGuard = () => {
+      const currentState = window.history.state as {
+        fbGuard?: boolean;
+        fbApp?: boolean;
+        fbGestureArmed?: boolean;
+      } | null;
+      if (!currentState?.fbGestureArmed) {
+        try {
+          window.sessionStorage.removeItem('filebase_oauth_back_guard');
+        } catch {
+          // Ignore storage errors
+        }
+        window.history.replaceState({ fbGuard: true }, '', '/app');
+        window.history.pushState({ fbApp: true, fbGestureArmed: true }, '', '/app');
       }
-      window.history.replaceState({ fbGuard: true }, '', '/app');
-      window.history.pushState({ fbApp: true }, '', '/app');
-    }
+    };
+
+    // Wait for a real user gesture so Chrome does NOT mark this entry skippable
+    const onFirstGesture = () => {
+      armGuard();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
 
     const onPopState = (e: PopStateEvent) => {
       const nextPath = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
@@ -383,7 +399,7 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
         nextPath === '/signup' ||
         nextPath === '/register'
       ) {
-        window.history.pushState({ fbApp: true }, '', '/app');
+        window.history.pushState({ fbApp: true, fbGestureArmed: true }, '', '/app');
       }
     };
 
@@ -397,13 +413,15 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
         nextPath === '/register'
       ) {
         window.history.replaceState({ fbGuard: true }, '', '/app');
-        window.history.pushState({ fbApp: true }, '', '/app');
+        window.history.pushState({ fbApp: true, fbGestureArmed: true }, '', '/app');
       }
     };
 
     window.addEventListener('popstate', onPopState);
     window.addEventListener('pageshow', onPageShow);
     return () => {
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('pageshow', onPageShow);
     };
