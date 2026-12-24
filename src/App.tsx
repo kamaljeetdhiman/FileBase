@@ -982,6 +982,15 @@ export default function App({ webRoute, onWebNavigate }: AppProps = {}) {
             onToggleGroup={handleToggleGroup}
             onUpdate={handleUpdateRecord}
             onDelete={handleDeleteRecord}
+            onBulkDeleteIds={async (ids, label) => {
+              if (!window.filebase || ids.length === 0) return;
+              const res = await window.filebase.bulkDeleteRecords(ids);
+              setLedger(res.ledger);
+              notify(
+                'success',
+                `Deleted ${res.deletedCount} ${res.deletedCount === 1 ? 'entry' : 'entries'} (${label}).`,
+              );
+            }}
             onResetFilters={resetFilters}
             onOpenImport={() => setShowImport(true)}
             onFocusQuickAdd={() => setShowAddEntry(true)}

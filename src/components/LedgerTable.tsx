@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   CalendarX2,
   Check,
@@ -12,6 +14,7 @@ import {
   MapPin,
   Plus,
 } from 'lucide-react';
+import { IOS_SPRING_SHEET } from '../utils/motion';
 import type {
   CurrencyCode,
   CustomerProfile,
@@ -45,6 +48,7 @@ interface LedgerTableProps {
   onToggleGroup: (groupKey: string) => void;
   onUpdate: (id: string, patch: Partial<NewRecordInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onBulkDeleteIds?: (ids: string[], label: string) => Promise<void>;
   onResetFilters: () => void;
   onOpenImport: () => void;
   onFocusQuickAdd: () => void;
@@ -143,6 +147,7 @@ export function LedgerTable({
   onToggleGroup,
   onUpdate,
   onDelete,
+  onBulkDeleteIds,
   onResetFilters,
   onOpenImport,
   onFocusQuickAdd,
@@ -154,7 +159,86 @@ export function LedgerTable({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [visibleFlatCount, setVisibleFlatCount] = useState(120);
   const [visibleDateCount, setVisibleDateCount] = useState(30);
+  const [holdTarget, setHoldTarget] = useState<{
+    kind: 'item' | 'customer' | 'date';
+    title: string;
+    subtitle: string;
+    ids: string[];
+  } | null>(null);
+  const [holdDeleting, setHoldDeleting] = useState(false);
+  const holdTimerRef = useRef<number | null>(null);
+  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const holdFiredRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const clearHoldTimer = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    holdOriginRef.current = null;
+  }, []);
+
+  useEffect(() => clearHoldTimer, [clearHoldTimer]);
+
+  const makeHoldProps = useCallback(
+    (target: {
+      kind: 'item' | 'customer' | 'date';
+      title: string;
+      subtitle: string;
+      ids: string[];
+    }) => ({
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        holdFiredRef.current = false;
+        holdOriginRef.current = { x: e.clientX, y: e.clientY };
+        clearHoldTimer();
+        holdTimerRef.current = window.setTimeout(() => {
+          holdFiredRef.current = true;
+          try {
+            navigator.vibrate?.(16);
+          } catch {
+            // Ignore devices without vibration API
+          }
+          setHoldTarget(target);
+        }, 460);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (!holdOriginRef.current) return;
+        const dx = Math.abs(e.clientX - holdOriginRef.current.x);
+        const dy = Math.abs(e.clientY - holdOriginRef.current.y);
+        if (dx > 10 || dy > 10) {
+          clearHoldTimer();
+        }
+      },
+      onPointerUp: clearHoldTimer,
+      onPointerCancel: clearHoldTimer,
+      onPointerLeave: clearHoldTimer,
+      onContextMenu: (e: React.MouseEvent) => {
+        if (holdFiredRef.current) e.preventDefault();
+      },
+    }),
+    [clearHoldTimer],
+  );
+
+  const confirmHoldDelete = async () => {
+    if (!holdTarget || holdDeleting) return;
+    setHoldDeleting(true);
+    try {
+      if (holdTarget.kind === 'item' && holdTarget.ids.length === 1) {
+        await onDelete(holdTarget.ids[0]);
+      } else if (onBulkDeleteIds && holdTarget.ids.length > 0) {
+        await onBulkDeleteIds(holdTarget.ids, holdTarget.title);
+      } else {
+        for (const id of holdTarget.ids) {
+          await onDelete(id);
+        }
+      }
+      setHoldTarget(null);
+    } finally {
+      setHoldDeleting(false);
+    }
+  };
 
   // Reset windows when switching view mode or filter changes so List View & Expand All stay buttery smooth
   useEffect(() => {
@@ -732,7 +816,13 @@ export function LedgerTable({
               return (
                 <div
                   key={`m-flat-${record.id}`}
-                  className="rounded-2xl border border-black/[0.06] bg-white/75 px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.04]"
+                  {...makeHoldProps({
+                    kind: 'item',
+                    title: record.item_name,
+                    subtitle: `${record.customer_name} · ${formatDisplayDate(record.date)} · ${formatCurrency(record.total_price, currency)}`,
+                    ids: [record.id],
+                  })}
+                  className="select-none rounded-2xl border border-black/[0.06] bg-white/75 px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.04]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -794,8 +884,20 @@ export function LedgerTable({
                   >
                     <button
                       type="button"
-                      onClick={() => onToggleGroup(key)}
-                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                      {...makeHoldProps({
+                        kind: 'customer',
+                        title: cust.customerName,
+                        subtitle: `${cust.records.length} ${cust.records.length === 1 ? 'item' : 'items'} · ${formatCurrency(cust.totalAmount, currency)}`,
+                        ids: cust.records.map((r) => r.id),
+                      })}
+                      onClick={() => {
+                        if (holdFiredRef.current) {
+                          holdFiredRef.current = false;
+                          return;
+                        }
+                        onToggleGroup(key);
+                      }}
+                      className="flex w-full select-none items-center justify-between gap-2 px-3.5 py-2.5 text-left"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <ChevronRight
@@ -822,7 +924,16 @@ export function LedgerTable({
                         {cust.records.map((record) => {
                           const isConfirming = confirmDeleteId === record.id;
                           return (
-                          <div key={`m-ci-${record.id}`} className="flex items-center justify-between gap-2 px-3.5 py-2">
+                          <div
+                            key={`m-ci-${record.id}`}
+                            {...makeHoldProps({
+                              kind: 'item',
+                              title: record.item_name,
+                              subtitle: `${cust.customerName} · ${formatDisplayDate(record.date)} · ${formatCurrency(record.total_price, currency)}`,
+                              ids: [record.id],
+                            })}
+                            className="flex select-none items-center justify-between gap-2 px-3.5 py-2"
+                          >
                             <div className="min-w-0">
                               <div className="truncate text-[13px] font-medium text-[var(--fb-text)]">
                                 {record.item_name}
@@ -878,8 +989,20 @@ export function LedgerTable({
                   >
                     <button
                       type="button"
-                      onClick={() => onToggleDate(day.date)}
-                      className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                      {...makeHoldProps({
+                        kind: 'date',
+                        title: formatDisplayDate(day.date),
+                        subtitle: `${day.customers.length} ${day.customers.length === 1 ? 'customer' : 'customers'} · ${day.itemCount} ${day.itemCount === 1 ? 'item' : 'items'} · ${formatCurrency(day.totalAmount, currency)}`,
+                        ids: day.customers.flatMap((g) => g.records.map((r) => r.id)),
+                      })}
+                      onClick={() => {
+                        if (holdFiredRef.current) {
+                          holdFiredRef.current = false;
+                          return;
+                        }
+                        onToggleDate(day.date);
+                      }}
+                      className="flex w-full select-none items-center justify-between gap-2 px-3.5 py-2.5 text-left"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <ChevronRight
@@ -926,8 +1049,20 @@ export function LedgerTable({
                               {viewMode === 'grouped' && (
                                 <button
                                   type="button"
-                                  onClick={() => onToggleGroup(group.key)}
-                                  className="flex w-full items-center justify-between gap-2 bg-black/[0.02] px-3.5 py-2 pl-6 text-left dark:bg-white/[0.02]"
+                                  {...makeHoldProps({
+                                    kind: 'customer',
+                                    title: group.customerName,
+                                    subtitle: `${formatDisplayDate(day.date)} · ${group.records.length} ${group.records.length === 1 ? 'item' : 'items'} · ${formatCurrency(group.totalAmount, currency)}`,
+                                    ids: group.records.map((r) => r.id),
+                                  })}
+                                  onClick={() => {
+                                    if (holdFiredRef.current) {
+                                      holdFiredRef.current = false;
+                                      return;
+                                    }
+                                    onToggleGroup(group.key);
+                                  }}
+                                  className="flex w-full select-none items-center justify-between gap-2 bg-black/[0.02] px-3.5 py-2 pl-6 text-left dark:bg-white/[0.02]"
                                 >
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     <ChevronRight
@@ -960,7 +1095,13 @@ export function LedgerTable({
                                     return (
                                     <div
                                       key={`m-it-${record.id}`}
-                                      className={`flex items-center justify-between gap-2 px-3.5 py-2 ${
+                                      {...makeHoldProps({
+                                        kind: 'item',
+                                        title: record.item_name,
+                                        subtitle: `${group.customerName} · ${formatDisplayDate(record.date)} · ${formatCurrency(record.total_price, currency)}`,
+                                        ids: [record.id],
+                                      })}
+                                      className={`flex select-none items-center justify-between gap-2 px-3.5 py-2 ${
                                         viewMode === 'date' ? 'pl-5' : 'pl-8'
                                       }`}
                                     >
@@ -1433,6 +1574,78 @@ export function LedgerTable({
                 )}
         </tbody>
       </table>
+
+      {/* iOS Press-and-Hold Action Sheet (Item / Customer / Date Delete) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {holdTarget && (
+              <div className="fixed inset-0 z-[9999] flex items-end justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={() => !holdDeleting && setHoldTarget(null)}
+                  className="absolute inset-0 bg-black/45 backdrop-blur-sm"
+                />
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Delete confirmation"
+                  initial={{ opacity: 0, y: 28, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 24, scale: 0.96 }}
+                  transition={IOS_SPRING_SHEET}
+                  className="relative w-full max-w-sm space-y-2.5"
+                >
+                  <div className="fb-ios-popover overflow-hidden">
+                    <div className="border-b border-black/[0.06] px-4 py-3.5 text-center dark:border-white/[0.08]">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--fb-text-muted)]">
+                        {holdTarget.kind === 'date'
+                          ? 'Delete Entire Date'
+                          : holdTarget.kind === 'customer'
+                            ? 'Delete Customer Entries'
+                            : 'Delete Item Entry'}
+                      </div>
+                      <div className="mt-1 truncate text-[15px] font-semibold text-[var(--fb-text)]">
+                        {holdTarget.title}
+                      </div>
+                      <div className="mt-0.5 text-[12px] tabular-nums text-[var(--fb-text-secondary)]">
+                        {holdTarget.subtitle}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={holdDeleting}
+                      onClick={() => void confirmHoldDelete()}
+                      className="fb-focus flex h-12 w-full items-center justify-center gap-2 text-[15px] font-semibold text-red-500 transition-colors active:bg-red-500/10 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>
+                        {holdDeleting
+                          ? 'Deleting…'
+                          : holdTarget.ids.length === 1
+                            ? 'Delete Entry'
+                            : `Delete All ${holdTarget.ids.length} Entries`}
+                      </span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={holdDeleting}
+                    onClick={() => setHoldTarget(null)}
+                    className="fb-ios-popover fb-focus flex h-12 w-full items-center justify-center text-[15px] font-semibold text-[var(--fb-text)] transition-transform active:scale-[0.985]"
+                  >
+                    Cancel
+                  </button>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }
