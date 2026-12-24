@@ -743,22 +743,18 @@ export function LedgerTable({
                         {record.customer_name} · {formatDisplayDate(record.date)}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right tabular-nums">
-                      <div className="text-[13.5px] font-bold text-[var(--fb-accent)]">
-                        {formatCurrency(record.total_price, currency)}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <div className="text-right tabular-nums">
+                        <div className="text-[13.5px] font-bold text-[var(--fb-accent)]">
+                          {formatCurrency(record.total_price, currency)}
+                        </div>
+                        <div className="text-[11px] text-[var(--fb-text-muted)]">
+                          {formatQuantity(record.quantity)} × {formatCurrency(record.unit_price, currency)}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[var(--fb-text-muted)]">
-                        {formatQuantity(record.quantity)} × {formatCurrency(record.unit_price, currency)}
-                      </div>
-                    </div>
-                  </div>
-                  {(record.notes || isConfirming) && (
-                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-1.5 dark:border-white/[0.06]">
-                      <span className="truncate text-[11px] text-[var(--fb-text-muted)]">
-                        {record.notes}
-                      </span>
                       <button
                         type="button"
+                        aria-label={isConfirming ? `Confirm delete ${record.item_name}` : `Delete ${record.item_name}`}
                         onClick={() => {
                           if (isConfirming) {
                             void onDelete(record.id);
@@ -767,10 +763,21 @@ export function LedgerTable({
                             setConfirmDeleteId(record.id);
                           }
                         }}
-                        className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[var(--fb-danger)]"
+                        className={`fb-focus flex shrink-0 items-center justify-center rounded-full transition-colors ${
+                          isConfirming
+                            ? 'bg-[var(--fb-danger)] px-2.5 py-1 text-[11px] font-semibold text-white'
+                            : 'h-7.5 w-7.5 text-[var(--fb-text-muted)] active:bg-[var(--fb-danger-soft)] active:text-[var(--fb-danger)]'
+                        }`}
                       >
-                        {isConfirming ? 'Confirm?' : 'Delete'}
+                        {isConfirming ? 'Delete?' : <Trash2 className="h-3.5 w-3.5" />}
                       </button>
+                    </div>
+                  </div>
+                  {record.notes && (
+                    <div className="mt-1.5 border-t border-black/[0.05] pt-1.5 dark:border-white/[0.06]">
+                      <span className="block truncate text-[11px] text-[var(--fb-text-muted)]">
+                        {record.notes}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -812,8 +819,10 @@ export function LedgerTable({
                     </button>
                     {expanded && (
                       <div className="divide-y divide-black/[0.05] border-t border-black/[0.05] dark:divide-white/[0.06] dark:border-white/[0.06]">
-                        {cust.records.map((record) => (
-                          <div key={`m-ci-${record.id}`} className="flex items-start justify-between gap-2 px-3.5 py-2">
+                        {cust.records.map((record) => {
+                          const isConfirming = confirmDeleteId === record.id;
+                          return (
+                          <div key={`m-ci-${record.id}`} className="flex items-center justify-between gap-2 px-3.5 py-2">
                             <div className="min-w-0">
                               <div className="truncate text-[13px] font-medium text-[var(--fb-text)]">
                                 {record.item_name}
@@ -823,16 +832,38 @@ export function LedgerTable({
                                 {record.notes ? ` · ${record.notes}` : ''}
                               </div>
                             </div>
-                            <div className="shrink-0 text-right tabular-nums">
-                              <div className="text-[13px] font-semibold text-[var(--fb-text)]">
-                                {formatCurrency(record.total_price, currency)}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="text-right tabular-nums">
+                                <div className="text-[13px] font-semibold text-[var(--fb-text)]">
+                                  {formatCurrency(record.total_price, currency)}
+                                </div>
+                                <div className="text-[10.5px] text-[var(--fb-text-muted)]">
+                                  {formatQuantity(record.quantity)} × {formatCurrency(record.unit_price, currency)}
+                                </div>
                               </div>
-                              <div className="text-[10.5px] text-[var(--fb-text-muted)]">
-                                {formatQuantity(record.quantity)} × {formatCurrency(record.unit_price, currency)}
-                              </div>
+                              <button
+                                type="button"
+                                aria-label={isConfirming ? `Confirm delete ${record.item_name}` : `Delete ${record.item_name}`}
+                                onClick={() => {
+                                  if (isConfirming) {
+                                    void onDelete(record.id);
+                                    setConfirmDeleteId(null);
+                                  } else {
+                                    setConfirmDeleteId(record.id);
+                                  }
+                                }}
+                                className={`fb-focus flex shrink-0 items-center justify-center rounded-full transition-colors ${
+                                  isConfirming
+                                    ? 'bg-[var(--fb-danger)] px-2 py-1 text-[10.5px] font-semibold text-white'
+                                    : 'h-7 w-7 text-[var(--fb-text-muted)] active:bg-[var(--fb-danger-soft)] active:text-[var(--fb-danger)]'
+                                }`}
+                              >
+                                {isConfirming ? 'Delete?' : <Trash2 className="h-3.5 w-3.5" />}
+                              </button>
                             </div>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -924,10 +955,12 @@ export function LedgerTable({
                               )}
                               {isCustExpanded && (
                                 <div className="divide-y divide-black/[0.04] dark:divide-white/[0.04]">
-                                  {group.records.map((record) => (
+                                  {group.records.map((record) => {
+                                    const isConfirming = confirmDeleteId === record.id;
+                                    return (
                                     <div
                                       key={`m-it-${record.id}`}
-                                      className={`flex items-start justify-between gap-2 px-3.5 py-2 ${
+                                      className={`flex items-center justify-between gap-2 px-3.5 py-2 ${
                                         viewMode === 'date' ? 'pl-5' : 'pl-8'
                                       }`}
                                     >
@@ -958,17 +991,39 @@ export function LedgerTable({
                                           </div>
                                         )}
                                       </div>
-                                      <div className="shrink-0 text-right tabular-nums">
-                                        <div className="text-[12.5px] font-semibold text-[var(--fb-text)]">
-                                          {formatCurrency(record.total_price, currency)}
+                                      <div className="flex shrink-0 items-center gap-1.5">
+                                        <div className="text-right tabular-nums">
+                                          <div className="text-[12.5px] font-semibold text-[var(--fb-text)]">
+                                            {formatCurrency(record.total_price, currency)}
+                                          </div>
+                                          <div className="text-[10px] text-[var(--fb-text-muted)]">
+                                            {formatQuantity(record.quantity)} ×{' '}
+                                            {formatCurrency(record.unit_price, currency)}
+                                          </div>
                                         </div>
-                                        <div className="text-[10px] text-[var(--fb-text-muted)]">
-                                          {formatQuantity(record.quantity)} ×{' '}
-                                          {formatCurrency(record.unit_price, currency)}
-                                        </div>
+                                        <button
+                                          type="button"
+                                          aria-label={isConfirming ? `Confirm delete ${record.item_name}` : `Delete ${record.item_name}`}
+                                          onClick={() => {
+                                            if (isConfirming) {
+                                              void onDelete(record.id);
+                                              setConfirmDeleteId(null);
+                                            } else {
+                                              setConfirmDeleteId(record.id);
+                                            }
+                                          }}
+                                          className={`fb-focus flex shrink-0 items-center justify-center rounded-full transition-colors ${
+                                            isConfirming
+                                              ? 'bg-[var(--fb-danger)] px-2 py-1 text-[10.5px] font-semibold text-white'
+                                              : 'h-7 w-7 text-[var(--fb-text-muted)] active:bg-[var(--fb-danger-soft)] active:text-[var(--fb-danger)]'
+                                          }`}
+                                        >
+                                          {isConfirming ? 'Delete?' : <Trash2 className="h-3.5 w-3.5" />}
+                                        </button>
                                       </div>
                                     </div>
-                                  ))}
+                                    );
+                                  })}
                                 </div>
                               )}
                             </div>
